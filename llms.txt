@@ -26,18 +26,7 @@ Install deli from CRAN with:
 install.packages("deli")
 ```
 
-You can install the development version of deli from
-[r-causal.r-universe.dev](https://r-causal.r-universe.dev/) with:
-
-``` r
-
-install.packages(
-  "deli",
-  repos = c("https://r-causal.r-universe.dev", getOption("repos"))
-)
-```
-
-You can also install the development version of deli from source from
+Install the development version of deli from
 [GitHub](https://github.com/r-causal/deli) with:
 
 ``` r

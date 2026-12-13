@@ -337,7 +337,7 @@ head(residuals(fit))
 
 formula(fit)
 #> mpg ~ wt + hp
-#> <environment: 0x58b690ec2028>
+#> <environment: 0x59848812d130>
 
 # Weights reach a fit through the formula interface, and `weights()` reports
 # the vector the fit was solved with.

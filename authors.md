@@ -12,7 +12,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/r-causal/deli/blob/main/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/r-causal/deli/blob/v0.1.0/DESCRIPTION)
 
 Barrett M (2026). *deli: M-Estimation and Empirical Sandwich Variance
 Estimation*. R package version 0.1.0,
