@@ -357,3 +357,49 @@ test_that("print(summary()) already numbers an unnamed theta", {
     capture_messages(print(summary(m)))
   )
 })
+
+# print() and summary() of a corrected fit ------------------------------------
+#
+# A fit that took a finite-sample correction reports which one, and summary()
+# reports the t reference distribution its intervals and P-values come from.
+# A fit that took none prints exactly as it always has, which the snapshots
+# above pin.
+
+make_fitted_clustered <- function(...) {
+  set.seed(42)
+  group <- rep(1:10, each = 4)
+  y <- stats::rnorm(10, sd = 2)[group] + stats::rnorm(40)
+  psi <- function(theta) {
+    aggregate_efuncs(ee_mean_variance(theta, y = y), group = group)
+  }
+  m_estimate(stacked_equations = psi, init = c(mu = 0, sigma2 = 1), ...)
+}
+
+test_that("print() reports the CR1 correction of a clustered fit", {
+  expect_snapshot(print(make_fitted_clustered()))
+})
+
+test_that("print(summary()) reports the CR1 correction of a clustered fit", {
+  expect_snapshot(
+    print(summary(make_fitted_clustered())),
+    transform = stabilize_svalue
+  )
+})
+
+test_that("print() of a clustered fit with the correction turned off", {
+  m <- make_fitted_clustered(finite_correction = "none")
+  expect_snapshot(print(m))
+  expect_snapshot(print(summary(m)), transform = stabilize_svalue)
+})
+
+test_that("print(summary()) reports the HC1 correction", {
+  m <- m_estimate(
+    mpg ~ wt + hp,
+    data = mtcars,
+    .ee = ee_regression,
+    model = "linear",
+    finite_correction = "HC1"
+  )
+  expect_snapshot(print(m))
+  expect_snapshot(print(summary(m)), transform = stabilize_svalue)
+})
