@@ -392,7 +392,7 @@ test_that("print() of a clustered fit with the correction turned off", {
   expect_snapshot(print(summary(m)), transform = stabilize_svalue)
 })
 
-test_that("print(summary()) reports the HC1 correction", {
+test_that("print() and print(summary()) report the HC1 correction", {
   m <- m_estimate(
     mpg ~ wt + hp,
     data = mtcars,

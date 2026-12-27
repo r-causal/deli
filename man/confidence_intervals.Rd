@@ -23,9 +23,11 @@ Computes two-sided Wald-type \eqn{(1 - \alpha) \times 100\%} confidence
 intervals using the point estimates and sandwich variance:
 \eqn{\hat{\theta} \pm c_{\alpha/2} \times \widehat{SE}(\hat{\theta})}.
 The critical value \eqn{c_{\alpha/2}} comes from the standard normal
-distribution by default. When a \code{finite_correction} is set on the fit, it
-comes instead from the t-distribution with \eqn{n - p} degrees of freedom,
-matching the finite-sample adjustment of the variance.
+distribution by default. When the fit applied a finite-sample correction,
+it comes instead from the t-distribution, with \eqn{n - p} degrees of
+freedom under HC1 and \eqn{G - 1} under the CR1 correction of a clustered
+fit, where G is the number of clusters. See \code{finite_correction} in
+\code{\link[=m_estimate]{m_estimate()}}.
 
 This function mirrors \code{m.confidence_intervals()} in Python delicatessen, so
 code translated from Python can keep its shape.

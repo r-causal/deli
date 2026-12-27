@@ -19,9 +19,11 @@ A numeric vector of P-values.
 }
 \description{
 Computes two-sided Wald-type P-values from Z-scores. The Z-scores are
-compared to the standard normal distribution by default. When a
-\code{finite_correction} is set on the fit, they are compared instead to the
-t-distribution with \eqn{n - p} degrees of freedom.
+compared to the standard normal distribution by default. When the fit
+applied a finite-sample correction, they are compared instead to the
+t-distribution, with \eqn{n - p} degrees of freedom under HC1 and
+\eqn{G - 1} under the CR1 correction of a clustered fit, where G is the
+number of clusters. See \code{finite_correction} in \code{\link[=m_estimate]{m_estimate()}}.
 
 This function mirrors \code{m.p_values()} in Python delicatessen, so code
 translated from Python can keep its shape.

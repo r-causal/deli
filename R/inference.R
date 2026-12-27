@@ -5,9 +5,11 @@
 #' intervals using the point estimates and sandwich variance:
 #' \eqn{\hat{\theta} \pm c_{\alpha/2} \times \widehat{SE}(\hat{\theta})}.
 #' The critical value \eqn{c_{\alpha/2}} comes from the standard normal
-#' distribution by default. When a `finite_correction` is set on the fit, it
-#' comes instead from the t-distribution with \eqn{n - p} degrees of freedom,
-#' matching the finite-sample adjustment of the variance.
+#' distribution by default. When the fit applied a finite-sample correction,
+#' it comes instead from the t-distribution, with \eqn{n - p} degrees of
+#' freedom under HC1 and \eqn{G - 1} under the CR1 correction of a clustered
+#' fit, where G is the number of clusters. See `finite_correction` in
+#' [m_estimate()].
 #'
 #' This function mirrors `m.confidence_intervals()` in Python delicatessen, so
 #' code translated from Python can keep its shape.
@@ -108,9 +110,11 @@ method(z_scores, deli_estimator) <- function(object, null = 0, ...) {
 #'
 #' @description
 #' Computes two-sided Wald-type P-values from Z-scores. The Z-scores are
-#' compared to the standard normal distribution by default. When a
-#' `finite_correction` is set on the fit, they are compared instead to the
-#' t-distribution with \eqn{n - p} degrees of freedom.
+#' compared to the standard normal distribution by default. When the fit
+#' applied a finite-sample correction, they are compared instead to the
+#' t-distribution, with \eqn{n - p} degrees of freedom under HC1 and
+#' \eqn{G - 1} under the CR1 correction of a clustered fit, where G is the
+#' number of clusters. See `finite_correction` in [m_estimate()].
 #'
 #' This function mirrors `m.p_values()` in Python delicatessen, so code
 #' translated from Python can keep its shape.
@@ -190,37 +194,55 @@ method(s_values, deli_estimator) <- function(object, null = 0, ...) {
 
 # ---- Reference-distribution helpers ------------------------------------------
 
+#' Degrees of freedom of the t reference distribution
+#'
+#' A fit that took no finite-sample correction refers to the standard normal,
+#' and this returns `NULL` for it. HC1 refers to the t-distribution with
+#' `n_obs - n_params` degrees of freedom, matching delicatessen. CR1 refers to
+#' the t-distribution with `G - 1`, where G is the number of clusters, which is
+#' `n_obs` for an aggregated return: the convention of Stata, and the one that
+#' stays defined when there are at least as many parameters as clusters.
+#'
+#' @noRd
+reference_df <- function(object) {
+  correction <- object@applied_correction
+  if (is.null(correction)) {
+    return(NULL)
+  }
+  if (identical(correction, "CR1")) {
+    return(object@n_obs - 1)
+  }
+  object@n_obs - object@n_params
+}
+
 #' Two-sided critical value for confidence intervals
 #'
-#' Returns the normal quantile by default, or the t-distribution quantile with
-#' `n_obs - n_params` degrees of freedom when the fit carries a finite-sample
-#' correction. Mirrors delicatessen's `confidence_intervals` behavior.
+#' Returns the normal quantile by default, or the t-distribution quantile on
+#' the degrees of freedom `reference_df()` gives when the fit carries a
+#' finite-sample correction. Mirrors delicatessen's `confidence_intervals`
+#' behavior for HC1.
 #'
 #' @noRd
 critical_value <- function(object, alpha) {
-  if (is.null(object@finite_correction)) {
+  df <- reference_df(object)
+  if (is.null(df)) {
     return(qnorm(1 - alpha / 2))
   }
-
-  # Degrees of freedom for the t reference distribution
-  df <- object@n_obs - object@n_params
   qt(1 - alpha / 2, df = df)
 }
 
 #' Two-sided tail probability for P-values
 #'
 #' Returns twice the upper-tail probability of the reference distribution: the
-#' standard normal by default, or the t-distribution with `n_obs - n_params`
-#' degrees of freedom under a finite-sample correction.
+#' standard normal by default, or the t-distribution on the degrees of freedom
+#' `reference_df()` gives under a finite-sample correction.
 #'
 #' @noRd
 tail_probability <- function(object, z) {
-  if (is.null(object@finite_correction)) {
+  df <- reference_df(object)
+  if (is.null(df)) {
     return(2 * pnorm(-abs(z)))
   }
-
-  # Degrees of freedom for the t reference distribution
-  df <- object@n_obs - object@n_params
   2 * pt(-abs(z), df = df)
 }
 

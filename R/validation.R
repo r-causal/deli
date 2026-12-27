@@ -181,9 +181,10 @@ check_estimator_init <- function(init) {
 
 #' Check that finite_correction names a supported correction
 #'
-#' Validates that `finite_correction` is either `NULL` or a supported
-#' correction string. `"HC1"` is the only supported non-`NULL` value, matching
-#' [finite_sample_correction()].
+#' Validates that `finite_correction` is either `NULL` or one of the supported
+#' correction strings, `"none"`, `"HC1"` and `"CR1"`, in any case. These are
+#' the values `resolve_finite_correction()` and [finite_sample_correction()]
+#' read.
 #'
 #' @param finite_correction The finite-sample correction supplied to an
 #'   estimator.
@@ -194,20 +195,25 @@ check_finite_correction <- function(finite_correction) {
   if (is.null(finite_correction)) {
     return(invisible(NULL))
   }
-  supported <- !is.character(finite_correction) ||
+  unsupported <- !is.character(finite_correction) ||
     length(finite_correction) != 1L ||
-    toupper(finite_correction) != "HC1"
-  if (supported) {
+    is.na(finite_correction) ||
+    !toupper(finite_correction) %in% supported_finite_corrections
+  if (unsupported) {
     cli::cli_abort(
       c(
         "{.arg finite_correction} must be {.val NULL} or a supported
          correction.",
-        "i" = "Supported options: {.val NULL}, {.val HC1}."
+        "i" = "Supported options: {.val NULL}, {.val none}, {.val HC1},
+               {.val CR1}."
       )
     )
   }
   invisible(NULL)
 }
+
+#' @noRd
+supported_finite_corrections <- c("NONE", "HC1", "CR1")
 
 #' Check that subset holds valid parameter indices
 #'

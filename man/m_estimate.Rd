@@ -97,11 +97,41 @@ read the argument differently, since the GMM objective sums every equation
 whether the subset lists it or not, so the same stack and the same \code{subset}
 give the two different values. The variance estimator ignores \code{subset}.}
 
-\item{finite_correction}{Character string for finite-sample correction
-(e.g., \code{"HC1"}), or \code{NULL} (default) for no correction. When set, the meat
-matrix is rescaled and inference switches to the t-distribution with
-\code{df = n_obs - n_params}. Passed straight through to the estimator
-constructor.}
+\item{finite_correction}{Character string naming a finite-sample correction
+of the meat matrix, or \code{NULL} (default) to choose one from the estimating
+functions. The value is read without regard to case. One of:
+\itemize{
+\item \code{NULL}: CR1 when the estimating functions were aggregated by
+\code{\link[=aggregate_efuncs]{aggregate_efuncs()}}, and no correction otherwise.
+\item \code{"none"}: no correction, on any fit. Python delicatessen applies no
+correction unless asked, so this reproduces its clustered variance.
+\item \code{"HC1"}: rescales the meat by \eqn{n / (n - p)}, where n is the number
+of columns of the estimating functions and p the number of parameters.
+After aggregation the columns are the clusters, so HC1 cannot be applied
+to a fit with at least as many parameters as clusters.
+\item \code{"CR1"}: rescales the meat by
+\eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
+clusters and N the number of units they were formed from. This is the
+convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata. It is
+defined however many parameters there are per cluster, as with
+cluster fixed effects, and needs only two clusters and more units than
+parameters; a fit without them raises an error carrying the class
+\code{deli_finite_correction_undefined}. On a fit that was not aggregated
+each unit is its own cluster, so G = N and the variance is the HC1
+variance.
+}
+
+Under a correction, confidence intervals and P-values refer to the
+t-distribution rather than the standard normal, with \eqn{n - p} degrees
+of freedom under HC1 and \eqn{G - 1} under CR1. The correction a fit
+applied is recorded in its \code{applied_correction} property and reported by
+\code{\link[=deli-display]{summary()}} and \code{\link[=deli-tidiers]{glance()}}.
+
+A fit knows its estimating functions were aggregated from an attribute
+\code{\link[=aggregate_efuncs]{aggregate_efuncs()}} attaches to its return. An estimating function that
+discards it, for example by binding separately aggregated pieces with
+\code{rbind()}, is read as unaggregated; aggregating the stacked contributions
+once keeps it.}
 
 \item{solver}{Character string or function for the solver. Default \code{NULL}
 uses \code{"rootSolve"} for M-estimation and \code{"BFGS"} for GMM. See \code{\link[=estimate]{estimate()}}

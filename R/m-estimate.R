@@ -75,11 +75,40 @@
 #'   read the argument differently, since the GMM objective sums every equation
 #'   whether the subset lists it or not, so the same stack and the same `subset`
 #'   give the two different values. The variance estimator ignores `subset`.
-#' @param finite_correction Character string for finite-sample correction
-#'   (e.g., `"HC1"`), or `NULL` (default) for no correction. When set, the meat
-#'   matrix is rescaled and inference switches to the t-distribution with
-#'   `df = n_obs - n_params`. Passed straight through to the estimator
-#'   constructor.
+#' @param finite_correction Character string naming a finite-sample correction
+#'   of the meat matrix, or `NULL` (default) to choose one from the estimating
+#'   functions. The value is read without regard to case. One of:
+#'
+#'   * `NULL`: CR1 when the estimating functions were aggregated by
+#'     [aggregate_efuncs()], and no correction otherwise.
+#'   * `"none"`: no correction, on any fit. Python delicatessen applies no
+#'     correction unless asked, so this reproduces its clustered variance.
+#'   * `"HC1"`: rescales the meat by \eqn{n / (n - p)}, where n is the number
+#'     of columns of the estimating functions and p the number of parameters.
+#'     After aggregation the columns are the clusters, so HC1 cannot be applied
+#'     to a fit with at least as many parameters as clusters.
+#'   * `"CR1"`: rescales the meat by
+#'     \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
+#'     clusters and N the number of units they were formed from. This is the
+#'     convention of `sandwich::vcovCL(type = "HC1")` and of Stata. It is
+#'     defined however many parameters there are per cluster, as with
+#'     cluster fixed effects, and needs only two clusters and more units than
+#'     parameters; a fit without them raises an error carrying the class
+#'     `deli_finite_correction_undefined`. On a fit that was not aggregated
+#'     each unit is its own cluster, so G = N and the variance is the HC1
+#'     variance.
+#'
+#'   Under a correction, confidence intervals and P-values refer to the
+#'   t-distribution rather than the standard normal, with \eqn{n - p} degrees
+#'   of freedom under HC1 and \eqn{G - 1} under CR1. The correction a fit
+#'   applied is recorded in its `applied_correction` property and reported by
+#'   [`summary()`][deli-display] and [`glance()`][deli-tidiers].
+#'
+#'   A fit knows its estimating functions were aggregated from an attribute
+#'   [aggregate_efuncs()] attaches to its return. An estimating function that
+#'   discards it, for example by binding separately aggregated pieces with
+#'   `rbind()`, is read as unaggregated; aggregating the stacked contributions
+#'   once keeps it.
 #' @param solver Character string or function for the solver. Default `NULL`
 #'   uses `"rootSolve"` for M-estimation and `"BFGS"` for GMM. See [estimate()]
 #'   for the full list of solvers and for how the returned point is judged

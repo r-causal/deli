@@ -19,6 +19,13 @@
 # estimate(): a fit that supplies no reduction has nothing to check, and the
 # settings estimate() takes describe one solve rather than the system.
 #
+# finite_correction is what the caller asked for and applied_correction is what
+# the fit did, which are not the same thing: the default `NULL` resolves to
+# "CR1" for a return aggregate_efuncs() built and to no correction otherwise,
+# and "none" is a request whose outcome is no correction. Everything that
+# reports on the fit reads applied_correction, which estimate() sets to `NULL`,
+# "HC1" or "CR1" and nothing else; see resolve_finite_correction().
+#
 # model_spec is the one property no constructor takes. A fit built by hand from
 # a `stacked_equations` closure has no model to describe: the estimator is
 # handed an arbitrary function and cannot recover a formula, a design, or a
@@ -46,6 +53,10 @@ deli_estimator <- new_class(
       default = NULL
     ),
     finite_correction = new_property(
+      class = NULL | class_character,
+      default = NULL
+    ),
+    applied_correction = new_property(
       class = NULL | class_character,
       default = NULL
     ),

@@ -30,7 +30,11 @@ optional argument for a wrong name to displace and ignores them.}
 reported as \code{0} alongside an infinite \code{s.value}; see \code{\link[=s_values]{s_values()}}.
 \item \code{glance()}: A single-row data.frame with model-level summaries: \code{nobs},
 \code{npar}, \code{estimator}, \code{finite_correction}, and the Hansen J-statistic of an
-over-identified GMM fit in \code{j_statistic}, \code{j_df} and \code{j_p_value}. The three
+over-identified GMM fit in \code{j_statistic}, \code{j_df} and \code{j_p_value}.
+\code{finite_correction} is the correction the fit applied, \code{"HC1"} or
+\code{"CR1"}, or \code{NA} for none, which is not always the value the fit was
+given: the default applies CR1 to a clustered fit, and \code{"none"} applies
+nothing. The three
 J columns are present on every fit and hold the typed missing value of
 their own type where there is no such statistic, which is every
 M-estimation fit and every just-identified or \code{subset} GMM fit; see

@@ -57,6 +57,13 @@ as a whole rather than any one parameter. See \code{\link[=GMMEstimator]{GMMEsti
 means and where its reference distribution holds. No other fit has one, so no
 other output carries the line.
 
+A fit that applied a finite-sample correction names it: \code{print()} adds a
+\code{Correction} line to the counts, and \code{summary()} adds one that also gives the
+degrees of freedom of the t-distribution its limits and P-values refer to,
+\eqn{n - p} under HC1 and \eqn{G - 1} under the CR1 correction a clustered
+fit takes by default. See \code{finite_correction} in \code{\link[=m_estimate]{m_estimate()}}. A fit that
+applied none carries neither line.
+
 The \code{S} column reads \code{Inf} when a P-value underflows to exactly zero, for the
 reason \code{\link[=s_values]{s_values()}} gives. The \code{P} column reports that same underflow as
 \verb{<2e-16}: \code{\link[base:format.pval]{base::format.pval()}} stops printing digits below the \code{eps} it is

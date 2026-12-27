@@ -64,8 +64,13 @@ conditioning test and a caller who wants one applies it to the returned
 matrix.}
 
 \item{finite_correction}{Character string or \code{NULL}. Finite-sample correction
-applied to the meat matrix. \code{NULL} (default) applies no correction; \code{"HC1"}
-rescales the meat by \eqn{n / (n - p)}, where p is the number of parameters.}
+applied to the meat matrix, read as \code{\link[=m_estimate]{m_estimate()}} reads it. \code{NULL}
+(default) applies CR1 to a return \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} built and no
+correction to any other; \code{"none"} applies none; \code{"HC1"} rescales the meat
+by \eqn{n / (n - p)}, where n is the number of columns of the return and p
+the number of parameters; and \code{"CR1"} rescales it by
+\eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
+clusters and N the number of units they were formed from.}
 
 \item{summed_equations}{A function that takes a numeric vector \code{theta} and
 returns the length-p vector of row sums of \code{stacked_equations} at \code{theta},

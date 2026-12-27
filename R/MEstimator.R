@@ -12,8 +12,6 @@
 #'   algorithm. Names on it label the parameters and take precedence over the
 #'   row names of `stacked_equations`.
 #' @inheritParams m_estimate
-#' @param finite_correction Character string for finite-sample correction
-#'   (e.g., `"HC1"`), or `NULL` (default) for no correction.
 #' @param summed_equations A function that takes a numeric vector `theta` and
 #'   returns the length-p vector of row sums of `stacked_equations` at `theta`,
 #'   or `NULL` (default) to derive those sums from the full p-by-n return.

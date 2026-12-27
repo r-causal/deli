@@ -561,20 +561,74 @@ abort_meat_not_invertible <- function(meat, call = rlang::caller_env()) {
   )
 }
 
+#' Resolve the finite-sample correction a fit applies
+#'
+#' Reads the correction the caller asked for against the estimating functions
+#' at the estimated values. The default `NULL` is CR1 for a return
+#' [aggregate_efuncs()] built, which it marks with the `deli_n_units`
+#' attribute, and no correction for any other. `"none"` is no correction
+#' whatever the return, and `"HC1"` and `"CR1"` are themselves on any return.
+#'
+#' A return whose attribute did not survive the estimating function, such as
+#' one bound by `rbind()` from separately aggregated pieces, is read as
+#' unclustered: the default applies no correction to it, and an explicit
+#' `"CR1"` treats each of its columns as a cluster of one unit.
+#'
+#' @param finite_correction The correction the caller asked for: `NULL` or one
+#'   of the strings [check_finite_correction()] accepts, in any case.
+#' @param evald The estimating functions at the estimated values, as the
+#'   estimating function returned them.
+#'
+#' @returns A list holding `correction`, which is `NULL`, `"HC1"` or `"CR1"`,
+#'   and `n_units`, the number of units before aggregation, or `NULL` for a
+#'   return that was not aggregated.
+#'
+#' @noRd
+resolve_finite_correction <- function(finite_correction, evald) {
+  n_units <- attr(evald, "deli_n_units", exact = TRUE)
+  if (is.null(finite_correction)) {
+    correction <- if (is.null(n_units)) NULL else "CR1"
+  } else {
+    correction <- toupper(finite_correction)
+    if (identical(correction, "NONE")) {
+      correction <- NULL
+    }
+  }
+  list(correction = correction, n_units = n_units)
+}
+
 #' Apply finite-sample correction to the meat matrix
 #'
-#' Applies the HC1 correction: \eqn{meat \times n / (n - p)}.
+#' Applies the HC1 correction, \eqn{meat \times n / (n - p)}, or the CR1
+#' correction for clustered estimating functions,
+#' \eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}, where G is the
+#' number of clusters and N the number of units they were formed from. CR1 is
+#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata, and it is
+#' defined whenever there are at least two clusters and more units than
+#' parameters, however many parameters there are per cluster.
 #'
 #' @param meat A p-by-p meat matrix.
-#' @param n Integer number of observations.
+#' @param n Integer number of observations: the columns of the estimating
+#'   functions, which are the clusters of an aggregated return.
 #' @param p Integer number of parameters.
-#' @param adjustment Character string or `NULL`. Currently only `"HC1"` is
+#' @param adjustment Character string or `NULL`. `"HC1"` and `"CR1"` are
 #'   supported.
+#' @param n_units Integer number of units before aggregation, read by CR1
+#'   only. Defaults to `n`, which treats each column as a cluster of one unit
+#'   and makes CR1 equal to HC1.
+#' @param call The frame a refusal of CR1 names.
 #'
 #' @returns The corrected meat matrix.
 #'
 #' @keywords internal
-finite_sample_correction <- function(meat, n, p, adjustment = NULL) {
+finite_sample_correction <- function(
+  meat,
+  n,
+  p,
+  adjustment = NULL,
+  n_units = n,
+  call = rlang::caller_env()
+) {
   if (is.null(adjustment)) {
     return(meat)
   }
@@ -588,11 +642,38 @@ finite_sample_correction <- function(meat, n, p, adjustment = NULL) {
       )
     }
     meat * n / (n - p)
+  } else if (adj_upper == "CR1") {
+    if (n < 2) {
+      cli::cli_abort(
+        c(
+          "!" = "The CR1 correction needs at least two clusters, and the
+                 estimating functions have {n}.",
+          "i" = "Set {.code finite_correction = \"none\"} for the uncorrected
+                 sandwich."
+        ),
+        class = "deli_finite_correction_undefined",
+        call = call
+      )
+    }
+    if (n_units <= p) {
+      cli::cli_abort(
+        c(
+          "!" = "The number of units ({n_units}) is not greater than the number
+                 of parameters ({p}), so the CR1 correction cannot be applied.",
+          "i" = "Set {.code finite_correction = \"none\"} for the uncorrected
+                 sandwich."
+        ),
+        class = "deli_finite_correction_undefined",
+        call = call
+      )
+    }
+    meat * (n / (n - 1)) * ((n_units - 1) / (n_units - p))
   } else {
     cli::cli_abort(
       c(
         "The finite-sample correction {.val {adjustment}} is not available.",
-        "i" = "Supported options: {.val NULL}, {.val HC1}."
+        "i" = "Supported options: {.val NULL}, {.val none}, {.val HC1},
+               {.val CR1}."
       )
     )
   }
@@ -946,8 +1027,13 @@ check_summed_agreement <- function(
 #'   conditioning test and a caller who wants one applies it to the returned
 #'   matrix.
 #' @param finite_correction Character string or `NULL`. Finite-sample correction
-#'   applied to the meat matrix. `NULL` (default) applies no correction; `"HC1"`
-#'   rescales the meat by \eqn{n / (n - p)}, where p is the number of parameters.
+#'   applied to the meat matrix, read as [m_estimate()] reads it. `NULL`
+#'   (default) applies CR1 to a return [aggregate_efuncs()] built and no
+#'   correction to any other; `"none"` applies none; `"HC1"` rescales the meat
+#'   by \eqn{n / (n - p)}, where n is the number of columns of the return and p
+#'   the number of parameters; and `"CR1"` rescales it by
+#'   \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
+#'   clusters and N the number of units they were formed from.
 #' @param summed_equations A function that takes a numeric vector `theta` and
 #'   returns the length-p vector of row sums of `stacked_equations` at `theta`,
 #'   or `NULL` (default) to derive those sums from the full p-by-n return.
@@ -1086,6 +1172,9 @@ compute_sandwich <- function(
       evald <- stack_equation_list(evald, theta)
     }
     check_psi_at_theta(evald, theta, call = call)
+    # Read before the reshaping below, which keeps no attributes; see
+    # resolve_finite_correction() for what the reading is.
+    resolved <- resolve_finite_correction(finite_correction, evald)
     if (is.null(dim(evald))) {
       n_obs <- length(evald)
       n_params <- 1
@@ -1145,7 +1234,14 @@ compute_sandwich <- function(
     # Step 2: Meat matrix
     meat <- compute_meat(evald)
     meat <- meat / n_obs
-    meat <- finite_sample_correction(meat, n_obs, n_params, finite_correction)
+    meat <- finite_sample_correction(
+      meat,
+      n_obs,
+      n_params,
+      resolved$correction,
+      n_units = resolved$n_units %||% n_obs,
+      call = call
+    )
 
     # Step 3: Build sandwich
     build_sandwich(bread, meat, allow_pinv, call = call)

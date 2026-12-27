@@ -176,3 +176,84 @@
       intercept: 37.2273
       hp: -0.0318
 
+# print() reports the CR1 correction of a clustered fit
+
+    Code
+      print(make_fitted_clustered())
+    Message
+      <MEstimator>
+        Parameters: 2
+        Observations: 10
+        Correction: CR1
+      Coefficients:
+      mu: 0.9132
+      sigma2: 4.0144
+
+# print(summary()) reports the CR1 correction of a clustered fit
+
+    Code
+      print(summary(make_fitted_clustered()))
+    Message
+      -- MEstimator Results ----------------------------------------------------------
+      Observations: 10
+      Parameters: 2
+      Correction: CR1 (t on 9 df)
+      
+               Estimate    Std.Err    Z-score    95% LCL    95% UCL    P-value    S-value
+      mu         0.9132     0.5781     1.5796    -0.3946     2.2210      0.149     <S-value>
+      sigma2     4.0144     1.0134     3.9613     1.7219     6.3069     0.0033     <S-value>
+
+# print() of a clustered fit with the correction turned off
+
+    Code
+      print(m)
+    Message
+      <MEstimator>
+        Parameters: 2
+        Observations: 10
+      Coefficients:
+      mu: 0.9132
+      sigma2: 4.0144
+
+---
+
+    Code
+      print(summary(m))
+    Message
+      -- MEstimator Results ----------------------------------------------------------
+      Observations: 10
+      Parameters: 2
+      
+               Estimate    Std.Err    Z-score    95% LCL    95% UCL    P-value    S-value
+      mu         0.9132     0.5414     1.6868    -0.1479     1.9743     0.0916     <S-value>
+      sigma2     4.0144     0.9490     4.2301     2.1544     5.8744   2.34e-05    <S-value>
+
+# print() and print(summary()) report the HC1 correction
+
+    Code
+      print(m)
+    Message
+      <MEstimator>
+        Parameters: 3
+        Observations: 32
+        Correction: HC1
+      Coefficients:
+      (Intercept): 37.2273
+      wt: -3.8778
+      hp: -0.0318
+
+---
+
+    Code
+      print(summary(m))
+    Message
+      -- MEstimator Results ----------------------------------------------------------
+      Observations: 32
+      Parameters: 3
+      Correction: HC1 (t on 29 df)
+      
+                    Estimate    Std.Err    Z-score    95% LCL    95% UCL    P-value    S-value
+      (Intercept)    37.2273     2.0367    18.2779    33.0617    41.3929     <2e-16    <S-value>
+      wt             -3.8778     0.6512    -5.9549    -5.2097    -2.5460    1.8e-06    <S-value>
+      hp             -0.0318     0.0070    -4.5511    -0.0461    -0.0175   8.82e-05    <S-value>
+

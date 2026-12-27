@@ -16,6 +16,25 @@
 #' [MEstimator()]. This changes the effective sample size used by the
 #' empirical sandwich variance estimator.
 #'
+#' A fit whose estimating functions were aggregated applies the CR1
+#' small-sample correction by default, rescaling the meat by
+#' \eqn{G / (G - 1) \times (n - 1) / (n - p)} for G groups formed from n
+#' observations with p parameters, and refers its confidence intervals and
+#' P-values to the t-distribution with \eqn{G - 1} degrees of freedom. This is
+#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata, and it is
+#' defined however many parameters there are per group. Pass
+#' `finite_correction = "none"` to [m_estimate()], [MEstimator()],
+#' [gmm_estimate()] or [GMMEstimator()] for the uncorrected cluster sandwich and
+#' the standard normal reference, which is what Python delicatessen reports;
+#' see `finite_correction` in [m_estimate()] for the other options.
+#'
+#' The fit recognizes an aggregated return by the `deli_n_units` attribute this
+#' function attaches to it. An estimating function that returns the matrix as
+#' it comes back keeps the attribute. One that binds separately aggregated
+#' pieces with [base::rbind()], which keeps no attributes, is read as an
+#' unaggregated return and takes no correction by default; aggregating the
+#' stacked contributions in one call avoids that.
+#'
 #' @param est_funcs A p-by-n matrix of estimating function contributions,
 #'   where p is the number of parameters and n is the number of observations.
 #'   A length-n vector is treated as a single parameter observed across n
@@ -31,6 +50,11 @@
 #'   label rather than by factor-level order and carry those labels; a level
 #'   with no observations contributes no column and so no label.
 #'
+#'   The matrix carries a `deli_n_units` attribute holding n, the number of
+#'   observations that were aggregated. An input that carries the attribute
+#'   already, because it was itself aggregated, passes its own count on
+#'   instead, so a second aggregation still counts the original observations.
+#'
 #' @examples
 #' # Fifty clusters of four observations, sharing a cluster-level shift in y
 #' set.seed(42)
@@ -43,8 +67,17 @@
 #'
 #' m <- m_estimate(stacked_equations = psi, init = mean(y))
 #'
-#' # Cluster-robust standard error, larger than the naive independence version
+#' # Cluster-robust standard error, larger than the naive independence version.
+#' # The CR1 small-sample correction is applied by default.
 #' sqrt(diag(vcov(m)))
+#'
+#' # The uncorrected cluster sandwich, as Python delicatessen reports it
+#' m_none <- m_estimate(
+#'   stacked_equations = psi,
+#'   init = mean(y),
+#'   finite_correction = "none"
+#' )
+#' sqrt(diag(vcov(m_none)))
 #'
 #' @export
 aggregate_efuncs <- function(est_funcs, group) {
@@ -64,6 +97,11 @@ aggregate_efuncs <- function(est_funcs, group) {
       aggregate_efuncs(tangent, group)
     ))
   }
+
+  # A return that was aggregated already carries the count of the units behind
+  # it, and a second aggregation is still an aggregation of those units, so the
+  # count is read before the reshaping below discards it.
+  n_units <- attr(est_funcs, "deli_n_units", exact = TRUE)
 
   # A 1-D input is a single parameter observed across n units, matching the
   # Python reference, so it becomes a 1-by-n row rather than the n-by-1 column
@@ -110,5 +148,10 @@ aggregate_efuncs <- function(est_funcs, group) {
   out <- unname(t(aggregated))
   rownames(out) <- rownames(est_funcs)
   colnames(out) <- as.character(unique_groups)
+  # The number of units the clusters were formed from is what the CR1
+  # correction needs alongside the number of clusters, and nothing downstream
+  # can recover it from the aggregated matrix. The fit reads it from the return
+  # at the estimated values; see resolve_finite_correction().
+  attr(out, "deli_n_units") <- n_units %||% n_obs
   out
 }

@@ -4,22 +4,42 @@
 \alias{finite_sample_correction}
 \title{Apply finite-sample correction to the meat matrix}
 \usage{
-finite_sample_correction(meat, n, p, adjustment = NULL)
+finite_sample_correction(
+  meat,
+  n,
+  p,
+  adjustment = NULL,
+  n_units = n,
+  call = rlang::caller_env()
+)
 }
 \arguments{
 \item{meat}{A p-by-p meat matrix.}
 
-\item{n}{Integer number of observations.}
+\item{n}{Integer number of observations: the columns of the estimating
+functions, which are the clusters of an aggregated return.}
 
 \item{p}{Integer number of parameters.}
 
-\item{adjustment}{Character string or \code{NULL}. Currently only \code{"HC1"} is
+\item{adjustment}{Character string or \code{NULL}. \code{"HC1"} and \code{"CR1"} are
 supported.}
+
+\item{n_units}{Integer number of units before aggregation, read by CR1
+only. Defaults to \code{n}, which treats each column as a cluster of one unit
+and makes CR1 equal to HC1.}
+
+\item{call}{The frame a refusal of CR1 names.}
 }
 \value{
 The corrected meat matrix.
 }
 \description{
-Applies the HC1 correction: \eqn{meat \times n / (n - p)}.
+Applies the HC1 correction, \eqn{meat \times n / (n - p)}, or the CR1
+correction for clustered estimating functions,
+\eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}, where G is the
+number of clusters and N the number of units they were formed from. CR1 is
+the convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata, and it is
+defined whenever there are at least two clusters and more units than
+parameters, however many parameters there are per cluster.
 }
 \keyword{internal}

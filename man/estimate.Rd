@@ -16,7 +16,7 @@ estimate(
 )
 
 ## S7 method for class <deli::GMMEstimator>
-estimate(
+\special{estimate(
   object,
   solver = NULL,
   maxiter = 5000,
@@ -25,7 +25,7 @@ estimate(
   dx = 1e-09,
   allow_pinv = TRUE,
   ...
-)
+)}
 }
 \arguments{
 \item{object}{An \code{MEstimator} or \code{GMMEstimator} object.}

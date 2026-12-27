@@ -336,8 +336,11 @@ estimate_m_estimator <- function(
     full_theta <- theta_solved
   }
 
-  # Get n_obs from evaluating at solved theta
+  # Get n_obs from evaluating at solved theta. The correction is resolved from
+  # this evaluation before the reshaping below, which keeps no attributes; see
+  # resolve_finite_correction().
   evald <- stacked_equations(full_theta)
+  resolved <- resolve_finite_correction(finite_correction, evald)
   if (is.null(dim(evald))) {
     n_obs <- length(evald)
     # Reshape to 1-by-n matrix so tcrossprod works correctly in compute_meat
@@ -416,12 +419,17 @@ estimate_m_estimator <- function(
     }
   }
 
+  # A correction that cannot be applied to these estimating functions is about
+  # the setting the caller passed, so its refusal names the frame of the method
+  # that was called.
   meat_mat <- compute_meat(evald) / n_obs
   meat_mat <- finite_sample_correction(
     meat_mat,
     n_obs,
     length(full_theta),
-    finite_correction
+    resolved$correction,
+    n_units = resolved$n_units %||% n_obs,
+    call = rlang::caller_env()
   )
   # A bread with no inverse under `allow_pinv = FALSE` is refused in there, and
   # the refusal is about the setting the caller passed, so it names the frame of
@@ -464,6 +472,7 @@ estimate_m_estimator <- function(
   # Update the object
   object@theta <- full_theta
   object@n_obs <- as.integer(n_obs)
+  object@applied_correction <- resolved$correction
   object@bread <- bread
   object@meat <- meat_mat
   object@asymptotic_variance <- asymp_var
@@ -2030,8 +2039,10 @@ estimate_gmm_estimator <- function(
     }
   }
 
-  # STEP 2: Compute sandwich variance
+  # STEP 2: Compute sandwich variance. The correction is resolved from this
+  # evaluation before the reshaping below, as the MEstimator path does.
   evald <- stacked_equations(current_theta)
+  resolved <- resolve_finite_correction(finite_correction, evald)
   if (is.null(dim(evald))) {
     # Reshape a vector-return psi to 1-by-n so the meat cross-product is
     # 1-by-1, mirroring the MEstimator path.
@@ -2180,7 +2191,9 @@ estimate_gmm_estimator <- function(
     meat_mat,
     n_obs,
     length(current_theta),
-    finite_correction
+    resolved$correction,
+    n_units = resolved$n_units %||% n_obs,
+    call = rlang::caller_env()
   )
 
   # Sandwich variance. A bread with no inverse under `allow_pinv = FALSE` names
@@ -2241,6 +2254,7 @@ estimate_gmm_estimator <- function(
   # Update the object
   object@theta <- current_theta
   object@n_obs <- as.integer(n_obs)
+  object@applied_correction <- resolved$correction
   object@bread <- bread
   object@meat <- meat_mat
   object@asymptotic_variance <- asymp_var

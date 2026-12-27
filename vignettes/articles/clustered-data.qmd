@@ -98,6 +98,10 @@ the within-school correlation.
 
 The key idea is straightforward: wrap the output of `ee_regression()` with
 `aggregate_efuncs()` before returning from the estimating equation function.
+A fit of an aggregated return applies the CR1 small-sample correction by
+default, which delicatessen does not, so this example passes
+`finite_correction = "none"` to reproduce the delicatessen results. The
+corrected fit follows below.
 
 ```{r}
 #| label: ex2
@@ -109,7 +113,8 @@ estr_cl <- m_estimate(
     # Aggregate to school level
     aggregate_efuncs(ef, group = g)
   },
-  init = c(10, 0, 0)
+  init = c(10, 0, 0),
+  finite_correction = "none"
 )
 
 # Results
@@ -118,6 +123,34 @@ data.frame(
   Coef = round(estr_cl@theta, 4),
   LCL = round(confint(estr_cl)[, 1], 4),
   UCL = round(confint(estr_cl)[, 2], 4)
+)
+```
+
+### The CR1 correction
+
+Left to its default, the clustered fit rescales the meat by
+$G / (G - 1) \times (n - 1) / (n - p)$, with $G = 160$ schools, $n = 7{,}185$
+students and $p = 3$ parameters, and refers its intervals to the
+t-distribution with $G - 1 = 159$ degrees of freedom. This is the convention of
+`sandwich::vcovCL(type = "HC1")` and of Stata. With 160 schools the correction
+is small.
+
+```{r}
+#| label: ex2-cr1
+# The same fit with the default CR1 correction
+estr_cr1 <- m_estimate(
+  stacked_equations = function(theta) {
+    ef <- ee_regression(theta, X = X, y = y, model = "linear")
+    aggregate_efuncs(ef, group = g)
+  },
+  init = c(10, 0, 0)
+)
+
+data.frame(
+  Param = c("Intercept", "Female", "Centered SES"),
+  Coef = round(estr_cr1@theta, 4),
+  LCL = round(confint(estr_cr1)[, 1], 4),
+  UCL = round(confint(estr_cr1)[, 2], 4)
 )
 ```
 

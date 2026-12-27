@@ -15,8 +15,6 @@
 #'   algorithm. Names on it label the parameters and take precedence over the
 #'   row names of `stacked_equations`.
 #' @inheritParams gmm_estimate
-#' @param finite_correction Character string for finite-sample correction
-#'   (e.g., `"HC1"`), or `NULL` (default) for no correction.
 #' @param overid_maxiter Integer maximum iterations for the two-step iterative
 #'   procedure for over-identified problems. Default `200L`. The update converges
 #'   linearly rather than quadratically, so a well-identified system commonly

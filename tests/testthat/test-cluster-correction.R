@@ -134,9 +134,12 @@ fixed_effect_data <- function() {
   data.frame(y = y, x1 = x1, x2 = x2, cl = cl)
 }
 
-fit_fixed_effect <- function(...) {
+fit_fixed_effect <- function(..., init = NULL) {
   d <- fixed_effect_data()
   X <- cbind(stats::model.matrix(~ 0 + factor(cl), data = d), d$x1, d$x2)
+  if (is.null(init)) {
+    init <- rep(0, ncol(X))
+  }
   psi <- function(theta) {
     aggregate_efuncs(
       ee_regression(theta, X = X, y = d$y, model = "logistic"),
@@ -145,7 +148,7 @@ fit_fixed_effect <- function(...) {
   }
   m_estimate(
     stacked_equations = psi,
-    init = rep(0, ncol(X)),
+    init = init,
     deriv_method = "exact",
     ...
   )
@@ -169,16 +172,17 @@ test_that("a fixed-effect fit with more parameters than clusters does not error"
 test_that("the fixed-effect fit matches vcovCL(type = 'HC1')", {
   skip_if_not_installed("sandwich")
   d <- fixed_effect_data()
-  fit <- fit_fixed_effect()
   ref <- tight_glm(y ~ 0 + factor(cl) + x1 + x2, d)
+  # From zero the solve stops about 3e-8 (relative) short of the root glm()
+  # reaches, which moves the variance by about 1e-7. Starting at that root
+  # leaves the comparison to the variance alone, which then agrees to about
+  # 2e-13.
+  fit <- fit_fixed_effect(init = unname(stats::coef(ref)))
 
   expected <- sandwich::vcovCL(ref, cluster = d$cl, type = "HC1")
 
-  expect_equal(unname(coef(fit)), unname(stats::coef(ref)), tolerance = 1e-8)
-  # The cluster-intercept rows of the aggregated estimating functions are the
-  # estimating equations of those intercepts, so they vanish at the root and
-  # carry only the rounding the two solves leave behind.
-  expect_equal(unname(vcov(fit)), unname(expected), tolerance = 1e-7)
+  expect_equal(unname(coef(fit)), unname(stats::coef(ref)), tolerance = 1e-10)
+  expect_equal(unname(vcov(fit)), unname(expected), tolerance = 1e-10)
 })
 
 test_that("HC1 keeps its existing meaning and its error on a clustered fit", {
