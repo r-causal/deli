@@ -537,8 +537,12 @@ test_that("ee_plogit truncates a fractional maximum time to whole intervals", {
   # A maximum observed time falling between two whole times names no further
   # whole interval, so the grid stops at the last one and an `S` spanning those
   # five intervals is the conformable one.
+  # The row moved to 5.5 is made a censoring: an event between whole times
+  # falls in no unit interval and is refused, which is tested on its own.
   time_fractional <- d$time
-  time_fractional[which.max(time_fractional)] <- 5.5
+  at_max <- which.max(time_fractional)
+  time_fractional[at_max] <- 5.5
+  d$event[at_max] <- 0
 
   result <- ee_plogit(
     d$theta,
