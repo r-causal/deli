@@ -42,7 +42,7 @@ system with nothing to say so.}
 The negated Jacobian of the summed estimating equations, with one
 row per estimating equation and one column per parameter. That is p-by-p
 for an M-estimation system, which has one equation per parameter, and
-n_eqs-by-p for an over-identified GMM system, whose rectangular bread
+\code{n_eqs}-by-p for an over-identified GMM system, whose rectangular bread
 \code{\link[=build_sandwich]{build_sandwich()}} pseudo-inverts. No scaling is applied here; the division
 by n that puts the bread on the mean scale belongs to the callers that
 assemble a sandwich, \code{\link[=compute_sandwich]{compute_sandwich()}} and \code{\link[=estimate]{estimate()}}.

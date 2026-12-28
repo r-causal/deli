@@ -556,6 +556,7 @@ test_that("m_estimate()'s formula interface evaluates the estimating function as
   d <- make_line_data()
   evaluations <- 0L
   ee_counted <- function(theta, X, y, ...) {
+    # jarl-ignore undesirable_operator: psi counts its calls
     evaluations <<- evaluations + 1L
     ee_line(theta, X, y)
   }
@@ -578,6 +579,7 @@ test_that("gmm_estimate()'s formula interface evaluates the estimating function 
   d <- make_line_data()
   evaluations <- 0L
   ee_counted <- function(theta, X, y, ...) {
+    # jarl-ignore undesirable_operator: psi counts its calls
     evaluations <<- evaluations + 1L
     ee_line_over(theta, X, y)
   }

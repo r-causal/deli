@@ -1042,6 +1042,7 @@ test_that("the dependent-moment report is built once however many passes fall ba
   ginv <- MASS::ginv
   local_mocked_bindings(
     ginv = function(X, ...) {
+      # jarl-ignore undesirable_operator: a mock counts its calls
       fallbacks <<- fallbacks + 1L
       ginv(X, ...)
     },
@@ -1049,6 +1050,7 @@ test_that("the dependent-moment report is built once however many passes fall ba
   )
   local_mocked_bindings(
     warn_dependent_moments = function(...) {
+      # jarl-ignore undesirable_operator: a mock counts its calls
       reports <<- reports + 1L
       invisible(NULL)
     }
@@ -1070,6 +1072,7 @@ test_that("the dependent-moment warning still surfaces once with its wording", {
   fit <- withCallingHandlers(
     gmm_estimate(stacked_equations = psi, init = rep(0, 3)),
     deli_gmm_moments_dependent = function(w) {
+      # jarl-ignore undesirable_operator: a handler collects messages
       delivered <<- c(delivered, gsub("\\s+", " ", conditionMessage(w)))
       expect_s3_class(w, "deli_gmm_moments_dependent")
       rlang::cnd_muffle(w)

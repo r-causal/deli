@@ -29,7 +29,7 @@
 #' @returns The negated Jacobian of the summed estimating equations, with one
 #'   row per estimating equation and one column per parameter. That is p-by-p
 #'   for an M-estimation system, which has one equation per parameter, and
-#'   n_eqs-by-p for an over-identified GMM system, whose rectangular bread
+#'   `n_eqs`-by-p for an over-identified GMM system, whose rectangular bread
 #'   [build_sandwich()] pseudo-inverts. No scaling is applied here; the division
 #'   by n that puts the bread on the mean scale belongs to the callers that
 #'   assemble a sandwich, [compute_sandwich()] and [estimate()].
@@ -284,11 +284,11 @@ compute_meat <- function(evaluations) {
 #'
 #' @param bread A bread matrix with one row per estimating equation and one
 #'   column per parameter. It is p-by-p for an M-estimation system, which has
-#'   one equation per parameter, and n_eqs-by-p for an over-identified GMM
+#'   one equation per parameter, and `n_eqs`-by-p for an over-identified GMM
 #'   system, whose rectangular bread has no inverse and is pseudo-inverted
 #'   instead.
-#' @param meat An n_eqs-by-n_eqs meat matrix, square in the estimating equations
-#'   whether or not the bread is.
+#' @param meat An `n_eqs`-by-`n_eqs` meat matrix, square in the estimating
+#'   equations whether or not the bread is.
 #' @param allow_pinv Logical. If `TRUE` (default), uses the pseudo-inverse
 #'   when the bread matrix cannot be inverted. When `FALSE`, a bread that has no
 #'   inverse raises an error carrying the class `deli_bread_not_invertible`.

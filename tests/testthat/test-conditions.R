@@ -357,6 +357,7 @@ test_that("under options(warn = 2) a fit errors on the first warning", {
   y <- percentile_data()
   calls <- 0L
   psi <- function(theta) {
+    # jarl-ignore undesirable_operator: psi counts its calls
     calls <<- calls + 1L
     ee_percentile(theta, y = y, q = 0.5)
   }

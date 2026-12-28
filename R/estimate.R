@@ -1484,6 +1484,7 @@ with_muffled_self_reports <- function(expr, self_report) {
         # handlers outside, which is how it reaches the caller.
         return()
       }
+      # jarl-ignore undesirable_operator: a handler records warnings
       reports <<- c(reports, message)
       # cnd_muffle() rather than invokeRestart("muffleWarning"), for the reason
       # given in R/conditions.R: a condition inheriting from "warning" that was
@@ -1970,6 +1971,7 @@ estimate_gmm_estimator <- function(
               # costs nothing on a stack that never needs the fallback, and the
               # first pass that does is the one the report is built from.
               if (is.null(first_dependent_meat)) {
+                # jarl-ignore undesirable_operator: a handler records state
                 first_dependent_meat <<- meat_q
               }
               MASS::ginv(meat_q)

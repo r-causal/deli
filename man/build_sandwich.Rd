@@ -9,12 +9,12 @@ build_sandwich(bread, meat, allow_pinv = TRUE, call = rlang::caller_env())
 \arguments{
 \item{bread}{A bread matrix with one row per estimating equation and one
 column per parameter. It is p-by-p for an M-estimation system, which has
-one equation per parameter, and n_eqs-by-p for an over-identified GMM
+one equation per parameter, and \code{n_eqs}-by-p for an over-identified GMM
 system, whose rectangular bread has no inverse and is pseudo-inverted
 instead.}
 
-\item{meat}{An n_eqs-by-n_eqs meat matrix, square in the estimating equations
-whether or not the bread is.}
+\item{meat}{An \code{n_eqs}-by-\code{n_eqs} meat matrix, square in the estimating
+equations whether or not the bread is.}
 
 \item{allow_pinv}{Logical. If \code{TRUE} (default), uses the pseudo-inverse
 when the bread matrix cannot be inverted. When \code{FALSE}, a bread that has no
