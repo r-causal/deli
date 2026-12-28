@@ -32,6 +32,19 @@
 #'   zero at every value of the parameters and a fit of them reports the values
 #'   it started from with no variance. A two-level outcome is logistic
 #'   regression, which [ee_glm()] fits with `distribution = "binomial"`.
+#' - `deli_plogit_data_error`: the data given to [ee_plogit()] or
+#'   [plogit_predict()] cannot be placed on the time grid. Both classes below
+#'   lead it, so a handler for it catches either.
+#' - `deli_plogit_off_grid_event`: with `S` supplied, an event at a time that
+#'   is not a whole number of at least 1, which no unit-time interval holds.
+#'   Leads `deli_plogit_data_error`.
+#' - `deli_plogit_person_period_error`: the rows given to [ee_plogit()] do not
+#'   describe intervals of follow-up. That covers an `entry` that is not before
+#'   its `time`; a missing value in `entry`, `id`, `exit_before`, or `time`; an
+#'   `exit_before` that is neither 0 nor 1, or that is 1 on a row whose `event`
+#'   is 1; and, with `id`, one person's rows overlapping, more than one row of a
+#'   person ending in an event or an exit, or such a row that is not the
+#'   person's last. Leads `deli_plogit_data_error`.
 #'
 #' @section The formula interface:
 #' - `deli_formula_ee_lookup_error`: `.ee` is neither a function nor the name of

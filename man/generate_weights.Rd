@@ -18,8 +18,8 @@ A numeric vector of length \code{n}, or the supplied n-row matrix.
 \description{
 Returns observation weights. If \code{weights} is \code{NULL}, returns a vector of ones
 (equal weighting). A numeric vector is validated against \code{n} and returned. A
-weight matrix (one row per observation, one column per time interval, used by
-\code{\link[=ee_plogit]{ee_plogit()}} for time-varying weights) is validated on its row count and
+weight matrix (one row per observation, one column per time on the grid, used
+by \code{\link[=ee_plogit]{ee_plogit()}} for time-varying weights) is validated on its row count and
 returned with its dimensions preserved; the column-count check is left to the
 caller, which alone knows the number of intervals.
 }

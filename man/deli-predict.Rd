@@ -143,6 +143,13 @@ directly and can be used wherever this method declines.
 point estimates are those of \code{\link[=aft_predictions_individual]{aft_predictions_individual()}} and
 \code{\link[=plogit_predict]{plogit_predict()}} for the same fit.
 
+An offset is carried into the prediction for either kind of fit: an
+\code{offset()} term is evaluated on \code{newdata}, and without \code{newdata} the offset
+the fit was made with is used. A pooled logistic fit on person-period or
+counting-process rows (see \code{\link[=ee_plogit]{ee_plogit()}}) predicted without \code{newdata} gives
+one prediction per row of the data, each holding that row's covariates fixed
+over time, rather than one per person.
+
 \code{\link[=ee_survival_model]{ee_survival_model()}} has no surface here because the formula interface cannot
 drive it: it takes no design matrix, and the interface always passes the one
 it built. Predict from such a fit with \code{\link[=survival_predictions]{survival_predictions()}}.

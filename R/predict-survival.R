@@ -141,20 +141,11 @@ predict_survival <- function(
   kind <- resolve_predict_survival_kind(object, "predict")
   spec <- object@model_spec
   if (kind == "plogit") {
-    # Both refusals are made here, before the design is rebuilt and before a
-    # standard error is asked for, so that neither depends on how the rest of
-    # the call was written.
-    #
-    # An offset asked about now is the one the fit recorded, whichever way it
-    # was supplied. Left to `predict_design()`, a fit whose offset came through
-    # `...` would be told to write it into the formula instead, and a fit that
-    # had done so would be refused here all the same.
-    if (!is.null(spec$offset)) {
-      abort_predict_plogit_offset()
-    }
-    # The Jacobian is only built when a standard error is wanted, so a call
-    # without one would otherwise accept a derivative method that no call with
-    # one can use.
+    # The refusal is made here, before the design is rebuilt and before a
+    # standard error is asked for, so that it does not depend on how the rest
+    # of the call was written. The Jacobian is only built when a standard error
+    # is wanted, so a call without one would otherwise accept a derivative
+    # method that no call with one can use.
     if (deriv_method == "exact") {
       abort_predict_plogit_exact()
     }
@@ -180,6 +171,7 @@ predict_survival <- function(
     plogit_prediction_transform(
       spec = spec,
       X = design$X,
+      offset = design$offset,
       times = times,
       measure = measure
     )
@@ -327,17 +319,17 @@ aft_prediction_transform <- function(
 #' Its return is times-by-observations, whose column-major flattening is already
 #' one observation at a time, so nothing is reordered.
 #'
-#' There is no `offset` argument because [plogit_predict()] has none, and a
-#' prediction made through it would silently be the prediction at an offset of
-#' zero. `predict_survival()` refuses such a fit before reaching here.
+#' The offset is the one `predict_design()` settles on: an `offset()` term
+#' evaluated on `newdata`, or the fitted offset when there is no `newdata`.
 #'
 #' @param spec The fit's `model_spec`.
 #' @param X The design to predict on.
+#' @param offset The offset to predict at, or `NULL`.
 #' @param times The times to predict at.
 #' @param measure The measure to return.
 #' @returns A list with `g` and `order`.
 #' @noRd
-plogit_prediction_transform <- function(spec, X, times, measure) {
+plogit_prediction_transform <- function(spec, X, offset, times, measure) {
   fitted_time <- spec$y
   fitted_event <- spec$ee_obs_args[["event"]]
   time_design <- spec$ee_spec_args[["S"]]
@@ -352,7 +344,8 @@ plogit_prediction_transform <- function(spec, X, times, measure) {
       S = time_design,
       times_to_predict = times,
       measure = measure,
-      unique_times = unique_times
+      unique_times = unique_times,
+      offset = offset
     ))
   }
 
@@ -487,22 +480,6 @@ abort_predict_no_survival_measure <- function(fn = "predict") {
              {.fn survival_predictions}.",
       "i" = "Drop {.arg times} to predict the linear predictor instead, where
              the equation has one."
-    ),
-    call = NULL
-  )
-}
-
-#' @noRd
-abort_predict_plogit_offset <- function() {
-  cli::cli_abort(
-    c(
-      "The offset this fit was made with cannot be carried into its predicted
-       survival.",
-      "i" = "{.fn plogit_predict} takes no offset, so a prediction made through
-             it would silently be the prediction at an offset of zero. Writing
-             the offset into the formula does not change that.",
-      "i" = "Predict from the estimates directly with {.fn plogit_predict} if
-             the offset is not wanted."
     ),
     call = NULL
   )

@@ -508,13 +508,18 @@ aft_predictions_function <- function(
 #' fitting [ee_plogit()] with [MEstimator()].
 #'
 #' @param theta Numeric vector of estimated parameters from `ee_plogit`.
-#' @param time Numeric vector of n observed (possibly censored) times (same
-#'   as in `ee_plogit`).
-#' @param event Numeric vector of n event indicators (same as in
-#'   `ee_plogit`).
-#' @param X Numeric n-by-b design matrix for covariates.
-#' @param S Optional time design matrix, with one row per unit-time interval up
-#'   to the maximum observed time. Default `NULL` uses disjoint indicators.
+#' @param time Numeric vector of the observed (possibly censored) times the
+#'   model was fitted to, the same as in `ee_plogit`. For a fit on
+#'   person-period or counting-process rows, the end time of each row. Together
+#'   with `event` it rebuilds the time grid; its length need not match `X`.
+#' @param event Numeric vector of the event indicators the model was fitted to,
+#'   the same as in `ee_plogit`, one per element of `time`.
+#' @param X Numeric n-by-b design matrix of the covariate patterns to predict
+#'   for, each held fixed over time.
+#' @param S Optional time design matrix, with one row per whole unit-time
+#'   interval up to the largest observed time. Default `NULL` uses disjoint
+#'   indicators. With `S`, every event in `event` has to be at a whole time of
+#'   at least 1, as in [ee_plogit()].
 #' @param times_to_predict Optional numeric vector of specific times to
 #'   predict at. Default `NULL` returns all time steps.
 #' @param measure Character string: `"survival"`, `"risk"`, `"density"`,
@@ -522,6 +527,10 @@ aft_predictions_function <- function(
 #' @param unique_times Optional numeric vector of unique event times.
 #'   Default `NULL`. When `S` is supplied it may only agree with the time grid
 #'   the function builds; see the section on a supplied time design matrix.
+#' @param offset Optional numeric vector of n offsets, one per row of `X`, or
+#'   an n-by-K matrix with one column per time on the grid, the shapes
+#'   [ee_plogit()] takes. A matrix with one column is read as the vector.
+#'   Default `NULL`.
 #'
 #' @returns A K-by-n matrix (or selected subset of rows if
 #'   `times_to_predict` is specified).
@@ -587,7 +596,8 @@ plogit_predict <- function(
   S = NULL,
   times_to_predict = NULL,
   measure = "survival",
-  unique_times = NULL
+  unique_times = NULL,
+  offset = NULL
 ) {
   time <- as.numeric(time)
   event <- as.numeric(event)
@@ -619,12 +629,23 @@ plogit_predict <- function(
     # non-conforming `S` is recycled down the K-by-n matrix of covariate
     # contributions, which base R raises nothing about whenever the two lengths
     # divide, so the result would be a well-formed matrix of the wrong numbers.
-    unique_times <- plogit_unit_time_grid(time, unique_times, nrow(S))
+    unique_times <- plogit_unit_time_grid(time, unique_times, nrow(S), event)
     n_time_steps <- length(unique_times)
   }
 
   # Log-odds contributions
   log_odds_w <- as.numeric(X %*% beta_x) # n-vector
+  offset_by_time <- plogit_by_time(offset, one_column_is_vector = TRUE)
+  if (!is.null(offset) && !offset_by_time) {
+    offset <- as.numeric(offset)
+    if (length(offset) != n) {
+      cli::cli_abort(
+        "{.arg offset} must have one value per row of {.arg X} ({n}), not
+         {length(offset)}."
+      )
+    }
+    log_odds_w <- log_odds_w + offset
+  }
   log_odds_t <- as.numeric(time_design_matrix %*% beta_s) # K-vector
 
   # Predicted event probability at each time: K-by-n matrix
@@ -633,6 +654,10 @@ plogit_predict <- function(
     nrow = n_time_steps,
     ncol = n
   )
+  if (offset_by_time) {
+    plogit_check_grid_matrix(offset, n, n_time_steps, "offset", is.null(S))
+    log_odds_w_matrix <- log_odds_w_matrix + t(offset)
+  }
   y_pred <- inverse_logit(log_odds_w_matrix + log_odds_t)
 
   # Cumulative product of (1 - p) gives survival: S(t) = prod(1 - h(t_k)).

@@ -105,7 +105,13 @@ per_observation_ee_args <- function() {
     "delta",
     "q_eval",
     "dose",
-    "response"
+    "response",
+    # Person-period and counting-process rows: where each row's interval
+    # starts, whose follow-up it is, and whether it left the risk set before
+    # its own time.
+    "entry",
+    "id",
+    "exit_before"
   )
 }
 
