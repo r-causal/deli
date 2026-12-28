@@ -232,6 +232,42 @@ test_that("CR1 refuses a fit with no more units than parameters", {
   )
 })
 
+test_that("CR1 refuses a GMM fit and compute_sandwich() where it is undefined", {
+  # The refusal is the same on every path that applies the correction.
+  y <- c(1, 2, 4, 5)
+  one_cluster <- function(theta) {
+    aggregate_efuncs(ee_mean(theta, y = y), group = rep(1, 4))
+  }
+  y2 <- c(1, 2)
+  too_few_units <- function(theta) {
+    aggregate_efuncs(ee_mean_variance(theta, y = y2), group = c(1, 2))
+  }
+
+  expect_error(
+    gmm_estimate(stacked_equations = one_cluster, init = 0),
+    class = "deli_finite_correction_undefined"
+  )
+  expect_error(
+    gmm_estimate(stacked_equations = too_few_units, init = c(0, 1)),
+    class = "deli_finite_correction_undefined"
+  )
+  expect_error(
+    compute_sandwich(one_cluster, theta = mean(y)),
+    class = "deli_finite_correction_undefined"
+  )
+  expect_error(
+    compute_sandwich(too_few_units, theta = c(1.5, 0.25)),
+    class = "deli_finite_correction_undefined"
+  )
+  expect_no_error(
+    compute_sandwich(
+      one_cluster,
+      theta = mean(y),
+      finite_correction = "none"
+    )
+  )
+})
+
 test_that("CR1 refuses a fit with a single cluster", {
   y <- c(1, 2, 4, 5)
   psi <- function(theta) {
@@ -297,6 +333,24 @@ test_that("an explicit 'CR1' on an unclustered fit equals HC1", {
     unname(confidence_intervals(hc1)[, "upper"]),
     unname(coef(hc1) + stats::qt(0.975, df = 29) * se),
     tolerance = 1e-12
+  )
+})
+
+test_that("predict() intervals under CR1 refer to the t-distribution on G - 1 df", {
+  # predict() needs a formula fit, which is never aggregated, so CR1 sees each
+  # unit as its own cluster: G = n = 32, and t(31) separates the CR1 reference
+  # from the t(29) of HC1.
+  fit <- unclustered_fit(finite_correction = "CR1")
+  pred <- predict(fit, interval = "confidence", se.fit = TRUE)
+  q <- stats::qt(0.975, df = nrow(mtcars) - 1)
+
+  expect_equal(
+    unname(pred$fit[, "upr"]),
+    unname(pred$fit[, "fit"] + q * pred$se.fit)
+  )
+  expect_equal(
+    unname(pred$fit[, "lwr"]),
+    unname(pred$fit[, "fit"] - q * pred$se.fit)
   )
 })
 
@@ -408,6 +462,9 @@ test_that("CR1 reaches a fit differentiated by finite differences", {
   )
 
   expect_equal(capprox@applied_correction, "CR1")
+  # The central-difference bread differs from the exact one by its round-off
+  # floor; the measured mean relative difference is 6.4e-8 on macOS, about 15
+  # times inside the tolerance.
   expect_equal(capprox@variance, exact@variance, tolerance = 1e-6)
 })
 
@@ -457,6 +514,9 @@ test_that("CR1 reaches a GMM fit", {
   m <- m_estimate(stacked_equations = psi, init = c(0, 0))
 
   expect_equal(gmm@applied_correction, "CR1")
+  # BFGS and the root finder stop at slightly different points, and the
+  # variances differ by that much; the measured mean relative difference is
+  # 8.4e-7 on macOS, about 12 times inside the tolerance.
   expect_equal(unname(gmm@variance), unname(m@variance), tolerance = 1e-5)
 
   se <- unname(sqrt(diag(vcov(gmm))))
