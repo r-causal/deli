@@ -68,13 +68,13 @@ is read as the vector. Default \code{NULL}.}
 
 \item{entry}{Optional numeric vector of n times at which each row's interval
 starts. A row is at risk at the grid times after \code{entry} and up to \code{time}.
-Default \code{NULL}, which puts each row at risk from the start of the grid. An
-\code{entry} later than the start of follow-up gives left truncation.}
+Default \code{NULL}, which puts each row at risk from the start of the grid. Set
+\code{entry} later than the start of follow-up for left truncation.}
 
 \item{id}{Optional vector of n values naming the person each row belongs
 to. With \code{id}, the estimating functions are summed by person, so the
-return has one column per person and the sandwich variance treats each
-person as one cluster. Default \code{NULL}, one column per row.}
+return has one column per person and each person is one cluster in the
+sandwich variance. Default \code{NULL}, one column per row.}
 
 \item{exit_before}{Optional vector of n values, 0 or 1 (or logical), marking
 the rows whose interval ended in an event that comes before this model's
@@ -108,10 +108,10 @@ counting-process rows from \code{start} to \code{stop}, with \code{id} naming th
 
 The rows of one person cannot overlap, and a person can have at most one row
 that ends in an event or in \code{exit_before}, which has to be their last row.
-Gaps between rows are allowed. A row that broke one of these rules would
-count a period twice, which is what happens when \code{id} is given without
-\code{entry}, or count an event that did not happen, which is what happens when a
-person's final status is copied onto all of their rows, so such data are
+Gaps between rows are allowed. Data that broke one of these rules would have
+a period counted twice, which is what happens when \code{id} is given without
+\code{entry}, or an event counted that did not happen, which is what happens when
+a person's final status is copied onto all of their rows, so such data are
 refused. Recurrent events are not supported.
 
 The time grid depends on \code{time} and \code{event} alone, so \code{\link[=plogit_predict]{plogit_predict()}} can
@@ -128,10 +128,10 @@ with \code{aggregate_efuncs(ee_plogit(...), id)} to rounding.
 
 An estimating equation stacked beside this one has to have its columns in the
 same order. Otherwise one person's contributions are paired with another
-person's, and the sandwich variance is wrong without any message. An equation on the same
-rows can be passed through \code{aggregate_efuncs()} with the same \code{id}. An
-equation with one row per person has to be computed on data sorted by \code{id},
-for example \code{people[order(people$id), ]}.
+person's, and the sandwich variance is wrong without any message. An
+equation on the same rows can be passed through \code{aggregate_efuncs()} with the
+same \code{id}. An equation with one row per person has to be computed on data
+sorted by \code{id}, for example \code{people[order(people$id), ]}.
 
 To cluster above the person, such as by family or site, leave \code{id} at \code{NULL}
 and pass the return through \code{aggregate_efuncs()} with the cluster, since the
@@ -152,8 +152,9 @@ indicator as \code{exit_before} does that:
 The outcome model and the censoring model are then on the same rows and the
 same \code{time}. With \code{S = NULL}, data in which no censoring time equals an event
 time give the same results with or without \code{exit_before}. With \code{S} supplied,
-every unit interval is on the grid, so the outcome's own period leaves the
-censoring risk set whether or not anyone was censored in it.
+every unit interval is on the grid, so a person is out of the censoring risk
+set in the period of their own event whether or not anyone was censored in
+it.
 }
 
 \examples{
@@ -193,8 +194,8 @@ summary(m, subset = 1:3)
 # each person, so each person is one cluster.
 set.seed(42)
 bladder <- collett_bladder
-bladder$id <- seq_len(nrow(bladder))
-months <- bladder[rep(bladder$id, bladder$time), ]
+bladder$id <- paste0("p", seq_len(nrow(bladder)))
+months <- bladder[rep(seq_len(nrow(bladder)), bladder$time), ]
 months$stop <- sequence(bladder$time)
 months$start <- months$stop - 1
 months$event <- as.numeric(months$delta == 1 & months$stop == months$time)
@@ -221,5 +222,27 @@ m_months <- m_estimate(
   init = c(rep(0, 4), -4, rep(0, k - 1))
 )
 summary(m_months, subset = 1:4)
+
+# The columns of psi_months() are the people in the sorted order of `id`,
+# which for a character `id` puts "p10" before "p2". An equation with one
+# row per person, here a logistic model of treatment on the initial tumors,
+# is stacked beside it on the people sorted the same way.
+people <- bladder[order(bladder$id), ]
+psi_stack <- function(theta) {
+  rbind(
+    ee_regression(
+      theta[1:3],
+      X = cbind(1, people$init, people$size),
+      y = people$treat - 1,
+      model = "logistic"
+    ),
+    psi_months(theta[-(1:3)])
+  )
+}
+m_stack <- m_estimate(
+  stacked_equations = psi_stack,
+  init = c(rep(0, 3), rep(0, 4), -4, rep(0, k - 1))
+)
+summary(m_stack, subset = 1:7)
 
 }

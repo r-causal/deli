@@ -34,7 +34,7 @@
       Error in `ee_plogit()`:
       ! A person can have only one row that ends in an event.
       x Person 1 has 2 rows with `event` or `exit_before` set to 1.
-      i A final status copied onto every row of a person gives this. Recurrent events are not supported.
+      i This happens when a person's final status is copied onto every row. Recurrent events are not supported.
     Code
       ee_plogit(th, X, c(1, 2, 2, 3), c(1, 0, 0, 1), entry = c(0, 1, 0, 2), id = c(1,
         1, 2, 2))

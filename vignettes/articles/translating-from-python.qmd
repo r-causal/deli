@@ -296,11 +296,11 @@ and the `plogit_predict` helper. deli additionally accepts an `offset` on
 
 `ee_plogit` also takes person-period and counting-process rows, which Python
 does not: `entry` gives the start of each row's interval, `id` sums the rows of
-each person so that each person is one cluster, and `exit_before` takes a row
-out of the risk set at its own time, for a censoring model in which an event
-comes before censoring in the same period. With a supplied `S`, deli refuses an
-event at a time that is not a whole number of at least 1, which Python drops
-without a message.
+each person so that each person is one cluster, and a row marked by
+`exit_before` is not at risk at its own time, for a censoring model in which an
+event comes before censoring in the same period. With a supplied `S`, deli
+refuses an event at a time that is not a whole number of at least 1, which
+Python drops without a message.
 
 ### Gompertz survival predictions
 

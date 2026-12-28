@@ -409,8 +409,8 @@ plogit_check_rows <- function(time, event, entry, id, exit_before, n, call) {
           "A person can have only one row that ends in an event.",
           "x" = "Person {.val {who}} has {per_person[repeated[1]]} rows with
                  {.arg event} or {.arg exit_before} set to 1.",
-          "i" = "A final status copied onto every row of a person gives this.
-                 Recurrent events are not supported."
+          "i" = "This happens when a person's final status is copied onto
+                 every row. Recurrent events are not supported."
         ),
         call = call
       )
