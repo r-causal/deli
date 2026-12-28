@@ -101,7 +101,8 @@
 #'
 #'   Under a correction, confidence intervals and P-values refer to the
 #'   t-distribution rather than the standard normal, with \eqn{n - p} degrees
-#'   of freedom under HC1 and \eqn{G - 1} under CR1. The correction a fit
+#'   of freedom under HC1 and \eqn{G - 1} under CR1, which is what
+#'   [`df.residual()`][deli-generics] reports. The correction a fit
 #'   applied is recorded in its `applied_correction` property and reported by
 #'   [`summary()`][deli-display] and [`glance()`][deli-tidiers].
 #'

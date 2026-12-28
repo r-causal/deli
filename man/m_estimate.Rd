@@ -124,7 +124,8 @@ variance.
 
 Under a correction, confidence intervals and P-values refer to the
 t-distribution rather than the standard normal, with \eqn{n - p} degrees
-of freedom under HC1 and \eqn{G - 1} under CR1. The correction a fit
+of freedom under HC1 and \eqn{G - 1} under CR1, which is what
+\code{\link[=deli-generics]{df.residual()}} reports. The correction a fit
 applied is recorded in its \code{applied_correction} property and reported by
 \code{\link[=deli-display]{summary()}} and \code{\link[=deli-tidiers]{glance()}}.
 

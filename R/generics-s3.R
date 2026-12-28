@@ -100,13 +100,22 @@
 # `NULL` `data` has to stay legal and only a supplied one is refused.
 #
 # ---- The residual degrees of freedom, and the three with no answer ------------
-# `df.residual()` is not one of the accessors above. Both counts it subtracts are
-# properties of every fit however it was built, so it answers for a
+# `df.residual()` is not one of the accessors above. Every count it reads is a
+# property of every fit however it was built, so it answers for a
 # `stacked_equations` closure as readily as for a formula. It calls
 # `check_has_estimates()` first because `n_obs` is `NULL` until the solve records
 # it, and `NULL - n_params` is `integer(0)` rather than an error, so an
 # unestimated object would otherwise report a zero-length degrees of freedom
 # instead of saying that nothing has been estimated yet.
+#
+# What it reports is the degrees of freedom of the t reference the fit's
+# intervals and P-values use, taken from `reference_df()` so the two cannot
+# disagree. A caller who forms a t interval from `df.residual()`, as one would
+# for an `lm` fit, then gets the interval `confint()` reports. Under CR1 that is
+# G - 1; the observations less the parameters would be G - p, which is negative
+# with cluster fixed effects and is not the reference CR1 uses. A fit that took
+# no correction refers to the normal, which has no degrees of freedom, and keeps
+# the observations less the parameters it has always reported.
 #
 # `sigma()`, `logLik()`, and `deviance()` have no answer at all and say so. An
 # M-estimator is defined by its estimating equations, which need come from no
@@ -168,10 +177,19 @@
 #' other, which is what [`predict()`][deli-predict] does as well. A design names
 #' no response, so `data` needs only the predictors.
 #'
-#' `df.residual()` is the number of observations less the number of parameters.
-#' Both counts belong to the fit rather than to a specification, so it answers
-#' for a fit built from a `stacked_equations` function as readily as for a
-#' formula one. `weights()` returns the observation weights the fit was solved
+#' `df.residual()` is the degrees of freedom of the t-distribution the fit's
+#' intervals and P-values refer to, so a t interval formed from it is the one
+#' `confint()` reports. Under the HC1 correction that is the number of
+#' observations less the number of parameters. Under CR1, the default for a fit
+#' whose estimating functions were aggregated by [aggregate_efuncs()], it is the
+#' number of clusters less one, which stays positive when there are more
+#' parameters than clusters, as with cluster fixed effects. A fit that took no
+#' correction refers its inference to the standard normal rather than to any
+#' t-distribution, and `df.residual()` reports the observations less the
+#' parameters there as well; for a clustered fit the observations are the
+#' clusters. Every count it reads belongs to the fit rather than to a
+#' specification, so it answers for a fit built from a `stacked_equations`
+#' function as readily as for a formula one. `weights()` returns the observation weights the fit was solved
 #' with, which reach a fit only through the formula interface. A formula fit
 #' specified without weights returns `NULL`, as [stats::weights()] does for an
 #' unweighted [stats::lm()] fit: a vector of ones would be indistinguishable
@@ -225,8 +243,9 @@
 #' - `vcov()`: Named variance-covariance matrix.
 #' - `confint()`: Matrix with columns `"lower"` and `"upper"`.
 #' - `nobs()`: Integer number of observations.
-#' - `df.residual()`: Integer residual degrees of freedom, the number of
-#'   observations less the number of parameters.
+#' - `df.residual()`: Integer residual degrees of freedom: the number of
+#'   clusters less one under CR1, and the number of observations less the
+#'   number of parameters under HC1 or with no correction.
 #' - `fitted()`: Named numeric vector of fitted values on the response scale,
 #'   one per observation the fit was solved on.
 #' - `residuals()`: Named numeric vector of response residuals.
@@ -348,7 +367,7 @@ NULL
 #' @export
 `df.residual.deli::deli_estimator` <- function(object, ...) {
   check_has_estimates(object)
-  object@n_obs - object@n_params
+  reference_df(object) %||% (object@n_obs - object@n_params)
 }
 
 # ---- fitted ------------------------------------------------------------------

@@ -105,8 +105,9 @@ four describe how to build a frame from \code{data}, so supplying one without
 \item \code{vcov()}: Named variance-covariance matrix.
 \item \code{confint()}: Matrix with columns \code{"lower"} and \code{"upper"}.
 \item \code{nobs()}: Integer number of observations.
-\item \code{df.residual()}: Integer residual degrees of freedom, the number of
-observations less the number of parameters.
+\item \code{df.residual()}: Integer residual degrees of freedom: the number of
+clusters less one under CR1, and the number of observations less the
+number of parameters under HC1 or with no correction.
 \item \code{fitted()}: Named numeric vector of fitted values on the response scale,
 one per observation the fit was solved on.
 \item \code{residuals()}: Named numeric vector of response residuals.
@@ -172,10 +173,19 @@ setting of that option answers with the coding it was solved on under any
 other, which is what \code{\link[=deli-predict]{predict()}} does as well. A design names
 no response, so \code{data} needs only the predictors.
 
-\code{df.residual()} is the number of observations less the number of parameters.
-Both counts belong to the fit rather than to a specification, so it answers
-for a fit built from a \code{stacked_equations} function as readily as for a
-formula one. \code{weights()} returns the observation weights the fit was solved
+\code{df.residual()} is the degrees of freedom of the t-distribution the fit's
+intervals and P-values refer to, so a t interval formed from it is the one
+\code{confint()} reports. Under the HC1 correction that is the number of
+observations less the number of parameters. Under CR1, the default for a fit
+whose estimating functions were aggregated by \code{\link[=aggregate_efuncs]{aggregate_efuncs()}}, it is the
+number of clusters less one, which stays positive when there are more
+parameters than clusters, as with cluster fixed effects. A fit that took no
+correction refers its inference to the standard normal rather than to any
+t-distribution, and \code{df.residual()} reports the observations less the
+parameters there as well; for a clustered fit the observations are the
+clusters. Every count it reads belongs to the fit rather than to a
+specification, so it answers for a fit built from a \code{stacked_equations}
+function as readily as for a formula one. \code{weights()} returns the observation weights the fit was solved
 with, which reach a fit only through the formula interface. A formula fit
 specified without weights returns \code{NULL}, as \code{\link[stats:weights]{stats::weights()}} does for an
 unweighted \code{\link[stats:lm]{stats::lm()}} fit: a vector of ones would be indistinguishable

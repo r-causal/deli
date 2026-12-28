@@ -11,7 +11,10 @@
   reports. Unclustered fits are unchanged, and `"HC1"` keeps its meaning.
   `print()` and `summary()` now report the correction a fit applied, and
   `glance()` reports it in `finite_correction` as `"HC1"` or `"CR1"`, in upper
-  case whatever case it was requested in.
+  case whatever case it was requested in. `df.residual()` now reports the
+  degrees of freedom the intervals and P-values refer to, G - 1 under CR1
+  rather than G - p, which was negative with cluster fixed effects; under HC1
+  and with no correction it reports n - p as before.
 
 # deli 0.1.0
 

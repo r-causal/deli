@@ -202,6 +202,8 @@ method(s_values, deli_estimator) <- function(object, null = 0, ...) {
 #' the t-distribution with `G - 1`, where G is the number of clusters, which is
 #' `n_obs` for an aggregated return: the convention of Stata's `regress`, and
 #' the one that stays defined when there are at least as many parameters as clusters.
+#' `df.residual()` reports what this returns wherever it returns anything, so the
+#' two cannot disagree about the reference a corrected fit uses.
 #'
 #' @noRd
 reference_df <- function(object) {
@@ -210,7 +212,7 @@ reference_df <- function(object) {
     return(NULL)
   }
   if (identical(correction, "CR1")) {
-    return(object@n_obs - 1)
+    return(object@n_obs - 1L)
   }
   object@n_obs - object@n_params
 }
