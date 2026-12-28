@@ -38,8 +38,8 @@ Applies the HC1 correction, \eqn{meat \times n / (n - p)}, or the CR1
 correction for clustered estimating functions,
 \eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}, where G is the
 number of clusters and N the number of units they were formed from. CR1 is
-the convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata, and it is
-defined whenever there are at least two clusters and more units than
+the convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata's \code{regress},
+and it is defined whenever there are at least two clusters and more units than
 parameters, however many parameters there are per cluster.
 }
 \keyword{internal}

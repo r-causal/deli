@@ -200,8 +200,8 @@ method(s_values, deli_estimator) <- function(object, null = 0, ...) {
 #' and this returns `NULL` for it. HC1 refers to the t-distribution with
 #' `n_obs - n_params` degrees of freedom, matching delicatessen. CR1 refers to
 #' the t-distribution with `G - 1`, where G is the number of clusters, which is
-#' `n_obs` for an aggregated return: the convention of Stata, and the one that
-#' stays defined when there are at least as many parameters as clusters.
+#' `n_obs` for an aggregated return: the convention of Stata's `regress`, and
+#' the one that stays defined when there are at least as many parameters as clusters.
 #'
 #' @noRd
 reference_df <- function(object) {

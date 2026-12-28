@@ -184,7 +184,7 @@ confint(estr)
 
 Here, we see the variance increase a bit further (due to the additional correction). HC1 treats the 12 subjects as the observations and rescales the meat by $12 / (12 - 3)$.
 
-The correction deli applies to a clustered fit by default is CR1 instead, which rescales the meat by $G / (G - 1) \times (n - 1) / (n - p)$, where $G = 12$ is the number of subjects, $n$ the number of measurements and $p = 3$ the number of parameters, and refers the intervals to the t-distribution with $G - 1 = 11$ degrees of freedom. This is the convention of `sandwich::vcovCL(type = "HC1")` and of Stata.
+The correction deli applies to a clustered fit by default is CR1 instead, which rescales the meat by $G / (G - 1) \times (n - 1) / (n - p)$, where $G = 12$ is the number of subjects, $n$ the number of measurements and $p = 3$ the number of parameters, and refers the intervals to the t-distribution with $G - 1 = 11$ degrees of freedom. This is the convention of `sandwich::vcovCL(type = "HC1")` and of Stata's `regress`.
 
 ```{r}
 #| label: emax-cr1

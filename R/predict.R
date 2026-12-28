@@ -152,7 +152,7 @@
 #'   critical value comes from the standard normal distribution, or from the
 #'   t-distribution when the fit applied a finite-sample correction, on the
 #'   degrees of freedom [`confint()`][deli-generics] uses: \eqn{n - p} under
-#'   HC1 and \eqn{n - 1} under CR1.
+#'   HC1 and \eqn{G - 1} under CR1, where G is the number of clusters.
 #' @param times Numeric vector of times to predict a survival measure at, or
 #'   `NULL` (default) to predict the linear predictor instead. Supported for a
 #'   fit of [ee_aft()] or [ee_plogit()].

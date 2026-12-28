@@ -23,6 +23,14 @@ labels the estimating function put on the columns of its own return, so a
 fit whose estimating function collapses its contributions with
 \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} has one row per group, labeled with the group value,
 and every row is that group's influence rather than an observation's.
+
+The values carry no finite-sample correction. \code{crossprod(IF) / n^2}, for
+\code{IF} the returned matrix and n its number of rows, reproduces the
+uncorrected sandwich variance, which is the variance
+\code{\link[=deli-generics]{vcov()}} reports only for a fit that applied no
+correction. Under HC1, or the CR1 correction a clustered fit takes by
+default, \code{vcov()} is larger by the correction factor; see
+\code{finite_correction} in \code{\link[=m_estimate]{m_estimate()}}.
 }
 \description{
 Computes the influence function values for individual observations:

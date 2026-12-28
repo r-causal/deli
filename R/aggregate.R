@@ -21,8 +21,8 @@
 #' \eqn{G / (G - 1) \times (n - 1) / (n - p)} for G groups formed from n
 #' observations with p parameters, and refers its confidence intervals and
 #' P-values to the t-distribution with \eqn{G - 1} degrees of freedom. This is
-#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata, and it is
-#' defined however many parameters there are per group. Pass
+#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata's `regress`,
+#' and it is defined however many parameters there are per group. Pass
 #' `finite_correction = "none"` to [m_estimate()], [MEstimator()],
 #' [gmm_estimate()] or [GMMEstimator()] for the uncorrected cluster sandwich and
 #' the standard normal reference, which is what Python delicatessen reports;
@@ -32,8 +32,9 @@
 #' function attaches to it. An estimating function that returns the matrix as
 #' it comes back keeps the attribute. One that binds separately aggregated
 #' pieces with [base::rbind()], which keeps no attributes, is read as an
-#' unaggregated return and takes no correction by default; aggregating the
-#' stacked contributions in one call avoids that.
+#' unaggregated return and takes no correction by default, and so is a list of
+#' such pieces returned to [compute_sandwich()], which binds them the same way;
+#' aggregating the stacked contributions in one call avoids that.
 #'
 #' @param est_funcs A p-by-n matrix of estimating function contributions,
 #'   where p is the number of parameters and n is the number of observations.

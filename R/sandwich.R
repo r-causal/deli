@@ -603,8 +603,8 @@ resolve_finite_correction <- function(finite_correction, evald) {
 #' correction for clustered estimating functions,
 #' \eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}, where G is the
 #' number of clusters and N the number of units they were formed from. CR1 is
-#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata, and it is
-#' defined whenever there are at least two clusters and more units than
+#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata's `regress`,
+#' and it is defined whenever there are at least two clusters and more units than
 #' parameters, however many parameters there are per cluster.
 #'
 #' @param meat A p-by-p meat matrix.
@@ -1033,7 +1033,15 @@ check_summed_agreement <- function(
 #'   by \eqn{n / (n - p)}, where n is the number of columns of the return and p
 #'   the number of parameters; and `"CR1"` rescales it by
 #'   \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
-#'   clusters and N the number of units they were formed from.
+#'   clusters, N the number of units they were formed from, and p the length
+#'   of `theta`.
+#'
+#'   A return is recognized as aggregated by the attribute
+#'   [aggregate_efuncs()] attaches to it. A list of separately aggregated
+#'   pieces is bound into a matrix that keeps no attributes, so it is read as
+#'   unclustered and takes no correction by default, as a matrix bound from
+#'   those pieces with [base::rbind()] is. Aggregating the stacked
+#'   contributions in one call keeps the attribute.
 #' @param summed_equations A function that takes a numeric vector `theta` and
 #'   returns the length-p vector of row sums of `stacked_equations` at `theta`,
 #'   or `NULL` (default) to derive those sums from the full p-by-n return.
@@ -1262,6 +1270,15 @@ compute_sandwich <- function(
 #' entire parameter vector, adjusting for multiple comparisons. The formula is:
 #' \deqn{\hat{\theta} \pm \hat{c}_{\alpha/2} \times \widehat{SE}(\hat{\theta})}
 #' where \eqn{\hat{c}} is the adjusted critical value.
+#'
+#' The bands of a fitted estimator use its variance, which carries any
+#' finite-sample correction the fit applied, but the critical value always
+#' comes from the normal reference: the multivariate normal for sup-t and the
+#' standard normal for Bonferroni. [`confint()`][deli-generics] refers a
+#' corrected fit to the t-distribution instead, so on a clustered fit with few
+#' clusters, where the t quantile on \eqn{G - 1} degrees of freedom is well
+#' above the normal one, the simultaneous bands can be narrower than the
+#' pointwise intervals.
 #'
 #' @param object A fitted `MEstimator` object, or a numeric vector of
 #'   parameter estimates.

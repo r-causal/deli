@@ -132,8 +132,8 @@ Left to its default, the clustered fit rescales the meat by
 $G / (G - 1) \times (n - 1) / (n - p)$, with $G = 160$ schools, $n = 7{,}185$
 students and $p = 3$ parameters, and refers its intervals to the
 t-distribution with $G - 1 = 159$ degrees of freedom. This is the convention of
-`sandwich::vcovCL(type = "HC1")` and of Stata. With 160 schools the correction
-is small.
+`sandwich::vcovCL(type = "HC1")` and of Stata's `regress`. With 160 schools
+the correction is small.
 
 ```{r}
 #| label: ex2-cr1

@@ -90,7 +90,8 @@
 #'   * `"CR1"`: rescales the meat by
 #'     \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
 #'     clusters and N the number of units they were formed from. This is the
-#'     convention of `sandwich::vcovCL(type = "HC1")` and of Stata. It is
+#'     convention of `sandwich::vcovCL(type = "HC1")` and of Stata's
+#'     `regress`. It is
 #'     defined however many parameters there are per cluster, as with
 #'     cluster fixed effects, and needs only two clusters and more units than
 #'     parameters; a fit without them raises an error carrying the class

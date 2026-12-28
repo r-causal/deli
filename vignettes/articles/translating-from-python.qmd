@@ -77,7 +77,7 @@ offers an idiomatic R surface for the same work alongside them. The section
 | `m.influence_functions()` | `influence_functions(m)` | |
 | `m.confidence_bands(subset, alpha, method, n_draws, seed)` | `confidence_bands(m, alpha, method, n_draws, seed)` | Different `n_draws` default (see below). |
 | `m.print_results(...)` | `print(m)` / `summary(m)` | Idiomatic replacement; `summary(m, alpha = ...)` supported. |
-| `compute_sandwich(...)` | `compute_sandwich(...)` | Exported in both. |
+| `compute_sandwich(...)` | `compute_sandwich(...)` | Exported in both. On a return built by `aggregate_efuncs()` the default `finite_correction` applies CR1 in deli and no correction in Python (see below). |
 | `delta_method(theta, g, covariance, deriv_method, dx)` | `delta_method(object, transform, covariance, deriv_method, dx)` | `g` renamed `transform`; different `deriv_method` default. |
 | `compute_confidence_bands(...)` | `compute_confidence_bands(...)` | Both default to `n_draws = 1e5`; only the estimator method differs (see below). |
 | `logit`, `inverse_logit` | `logit`, `inverse_logit` | Required in place of `stats::qlogis()` and `stats::plogis()` under `deriv_method = "exact"` (see below). |
@@ -319,9 +319,9 @@ Clustered fits differ. When the estimating functions are aggregated with
 `aggregate_efuncs()`, delicatessen applies no correction unless asked, while
 deli applies the CR1 correction by default: the meat is rescaled by
 G / (G - 1) * (n - 1) / (n - p) for G clusters formed from n units, which is
-the convention of R's `sandwich::vcovCL(type = "HC1")` and of Stata, and the
-intervals and p-values refer to the t-distribution with G - 1 degrees of
-freedom. deli also accepts `finite_correction = "CR1"` on any fit, and
+the convention of R's `sandwich::vcovCL(type = "HC1")` and of Stata's
+`regress`, and the intervals and p-values refer to the t-distribution with
+G - 1 degrees of freedom. deli also accepts `finite_correction = "CR1"` on any fit, and
 `finite_correction = "none"` to turn the correction off; neither value exists
 in delicatessen. To reproduce delicatessen's clustered results, pass
 `finite_correction = "none"`:

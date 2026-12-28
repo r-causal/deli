@@ -56,6 +56,16 @@ entire parameter vector, adjusting for multiple comparisons. The formula is:
 \deqn{\hat{\theta} \pm \hat{c}_{\alpha/2} \times \widehat{SE}(\hat{\theta})}
 where \eqn{\hat{c}} is the adjusted critical value.
 }
+\details{
+The bands of a fitted estimator use its variance, which carries any
+finite-sample correction the fit applied, but the critical value always
+comes from the normal reference: the multivariate normal for sup-t and the
+standard normal for Bonferroni. \code{\link[=deli-generics]{confint()}} refers a
+corrected fit to the t-distribution instead, so on a clustered fit with few
+clusters, where the t quantile on \eqn{G - 1} degrees of freedom is well
+above the normal one, the simultaneous bands can be narrower than the
+pointwise intervals.
+}
 \examples{
 \dontshow{if (requireNamespace("MASS", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # Two independent samples, each contributing one mean parameter

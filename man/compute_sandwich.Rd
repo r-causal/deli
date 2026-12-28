@@ -70,7 +70,15 @@ correction to any other; \code{"none"} applies none; \code{"HC1"} rescales the m
 by \eqn{n / (n - p)}, where n is the number of columns of the return and p
 the number of parameters; and \code{"CR1"} rescales it by
 \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
-clusters and N the number of units they were formed from.}
+clusters, N the number of units they were formed from, and p the length
+of \code{theta}.
+
+A return is recognized as aggregated by the attribute
+\code{\link[=aggregate_efuncs]{aggregate_efuncs()}} attaches to it. A list of separately aggregated
+pieces is bound into a matrix that keeps no attributes, so it is read as
+unclustered and takes no correction by default, as a matrix bound from
+those pieces with \code{\link[base:rbind]{base::rbind()}} is. Aggregating the stacked
+contributions in one call keeps the attribute.}
 
 \item{summed_equations}{A function that takes a numeric vector \code{theta} and
 returns the length-p vector of row sums of \code{stacked_equations} at \code{theta},

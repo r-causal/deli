@@ -50,8 +50,8 @@ small-sample correction by default, rescaling the meat by
 \eqn{G / (G - 1) \times (n - 1) / (n - p)} for G groups formed from n
 observations with p parameters, and refers its confidence intervals and
 P-values to the t-distribution with \eqn{G - 1} degrees of freedom. This is
-the convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata, and it is
-defined however many parameters there are per group. Pass
+the convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata's \code{regress},
+and it is defined however many parameters there are per group. Pass
 \code{finite_correction = "none"} to \code{\link[=m_estimate]{m_estimate()}}, \code{\link[=MEstimator]{MEstimator()}},
 \code{\link[=gmm_estimate]{gmm_estimate()}} or \code{\link[=GMMEstimator]{GMMEstimator()}} for the uncorrected cluster sandwich and
 the standard normal reference, which is what Python delicatessen reports;
@@ -61,8 +61,9 @@ The fit recognizes an aggregated return by the \code{deli_n_units} attribute thi
 function attaches to it. An estimating function that returns the matrix as
 it comes back keeps the attribute. One that binds separately aggregated
 pieces with \code{\link[base:rbind]{base::rbind()}}, which keeps no attributes, is read as an
-unaggregated return and takes no correction by default; aggregating the
-stacked contributions in one call avoids that.
+unaggregated return and takes no correction by default, and so is a list of
+such pieces returned to \code{\link[=compute_sandwich]{compute_sandwich()}}, which binds them the same way;
+aggregating the stacked contributions in one call avoids that.
 }
 \examples{
 # Fifty clusters of four observations, sharing a cluster-level shift in y
