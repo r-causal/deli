@@ -322,9 +322,10 @@ test_that("counting-process rows with fractional bounds and gaps match glm", {
   }
   m <- fit_pp(psi, c(0, 0, -2, rep(0, length(grid) - 1)), "exact")
 
-  long <- pp_expand(d, grid)
   # Every person at risk at a grid time is counted once: the rows of one
-  # person do not overlap, and a gap leaves the person out.
+  # person do not overlap, and a gap leaves the person out. At theta = 0 each
+  # row at risk adds y - 1/2 to its grid time's row of ee_plogit(), so that
+  # row is the number of events less half the number at risk.
   at_risk <- vapply(
     grid,
     function(t) {
@@ -332,8 +333,21 @@ test_that("counting-process rows with fractional bounds and gaps match glm", {
     },
     numeric(1)
   )
-  expect_equal(as.numeric(table(long$tk)), at_risk)
+  n_event <- vapply(grid, function(t) sum(d$y[d$stop == t]), numeric(1))
+  at_zero <- ee_plogit(
+    rep(0, 2 + length(grid)),
+    X,
+    d$stop,
+    d$y,
+    entry = d$start
+  )
+  expect_equal(
+    2 * (n_event - rowSums(at_zero[-(1:2), , drop = FALSE])),
+    at_risk,
+    tolerance = 1e-12
+  )
 
+  long <- pp_expand(d, grid)
   g <- glm_tight(y ~ x + z + factor(tk), long)
   ord <- disjoint_order(c("x", "z"), grid, "factor(tk)")
   expect_equal(unname(coef(m)), unname(coef(g)[ord]), tolerance = 1e-8)
@@ -872,6 +886,8 @@ test_that("rows that do not describe follow-up are refused", {
     class = "deli_plogit_person_period_error"
   )
   # Two events for one person, and an event before the person's last row.
+  # The first data also have an event before the last row, so the message
+  # tells the two checks apart.
   expect_error(
     ee_plogit(
       th,
@@ -881,6 +897,7 @@ test_that("rows that do not describe follow-up are refused", {
       entry = c(0, 1, 0, 2),
       id = c(1, 1, 2, 2)
     ),
+    regexp = "only one row that ends in an event",
     class = "deli_plogit_person_period_error"
   )
   expect_error(
@@ -892,6 +909,7 @@ test_that("rows that do not describe follow-up are refused", {
       entry = c(0, 1, 0, 2),
       id = c(1, 1, 2, 2)
     ),
+    regexp = "on their last row",
     class = "deli_plogit_person_period_error"
   )
   # Gaps are allowed.
@@ -904,6 +922,47 @@ test_that("rows that do not describe follow-up are refused", {
       entry = c(0, 1.5, 0, 2.5),
       id = c(1, 1, 2, 2)
     )
+  )
+})
+
+test_that("a missing time is refused on the person-period path", {
+  X <- cbind(c(1, 0, 1, 0))
+  th <- c(0.2, -1, 0.1)
+  expect_error(
+    ee_plogit(th, X, c(NA, 2, 2, 3), c(0, 1, 0, 1), entry = c(0, 1, 0, 2)),
+    class = "deli_plogit_person_period_error"
+  )
+})
+
+test_that("offsets and weights of the wrong size are refused", {
+  X <- cbind(c(1, 0, 1, 0))
+  th <- c(0.2, -1, 0.1)
+  time <- c(1, 2, 2, 3)
+  event <- c(0, 1, 0, 1)
+  entry <- c(0, 1, 0, 2)
+  pp <- function(...) {
+    ee_plogit(th, X, time, event, entry = entry, ...)
+  }
+
+  # A vector offset on the person-period path, one value short and one over.
+  expect_error(pp(offset = c(0.1, 0.2, 0.3)), "one value per row")
+  expect_error(pp(offset = rep(0.1, 5)), "one value per row")
+  # A weight matrix with one column more than the grid has times.
+  expect_error(pp(weights = matrix(1, 4, 3)), "dimension mismatch")
+
+  # In plogit_predict(), a vector offset whose length divides the number of
+  # rows, one that does not, and an offset matrix of the wrong shape.
+  expect_error(
+    plogit_predict(th, time, event, X, offset = c(0.1, 0.2)),
+    "one value per row"
+  )
+  expect_error(
+    plogit_predict(th, time, event, X, offset = rep(0.1, 8)),
+    "one value per row"
+  )
+  expect_error(
+    plogit_predict(th, time, event, X, offset = matrix(0, 4, 3)),
+    "dimension mismatch"
   )
 })
 
