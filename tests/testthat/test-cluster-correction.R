@@ -492,6 +492,46 @@ test_that("compute_sandwich() applies CR1 to an aggregated return by default", {
   )
 })
 
+test_that("compute_sandwich() counts parameters, not equations, under CR1", {
+  # Three moment conditions for two parameters: p in the CR1 factor is the
+  # number of parameters, as the GMM fit counts it, not the number of rows of
+  # the over-identified return.
+  set.seed(1)
+  n_clusters <- 12
+  cl <- rep(seq_len(n_clusters), each = 5)
+  n <- length(cl)
+  x <- stats::rnorm(n)
+  z <- stats::rnorm(n)
+  y <- 1 + 0.5 * x + stats::rnorm(n_clusters)[cl] + stats::rnorm(n)
+  psi <- function(theta) {
+    r <- y - theta[1] - theta[2] * x
+    aggregate_efuncs(rbind(r, r * x, r * z), group = cl)
+  }
+  fit <- gmm_estimate(
+    stacked_equations = psi,
+    init = c(1, 0.5),
+    deriv_method = "exact"
+  )
+  none <- gmm_estimate(
+    stacked_equations = psi,
+    init = c(1, 0.5),
+    deriv_method = "exact",
+    finite_correction = "none"
+  )
+
+  expect_equal(
+    unname(compute_sandwich(psi, coef(fit), deriv_method = "exact")) /
+      n_clusters,
+    unname(vcov(fit)),
+    tolerance = 1e-10
+  )
+  expect_equal(
+    unname(vcov(fit)),
+    unname(vcov(none)) * cr1_factor(n_clusters, n, 2),
+    tolerance = 1e-12
+  )
+})
+
 test_that("a return that loses the attribute is treated as unclustered", {
   # rbind() keeps no attributes, so a stack bound from separately aggregated
   # pieces reaches the fit as an ordinary return and takes no correction.
