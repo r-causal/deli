@@ -98,9 +98,9 @@ the within-school correlation.
 
 The key idea is straightforward: wrap the output of `ee_regression()` with
 `aggregate_efuncs()` before returning from the estimating equation function.
-A fit of an aggregated return applies the CR1 small-sample correction by
-default, which delicatessen does not, so this example passes
-`finite_correction = "none"` to reproduce the delicatessen results. The
+By default, deli applies the CR1 small-sample correction to aggregated
+estimating functions, and delicatessen does not. This example passes
+`finite_correction = "none"` to reproduce the delicatessen results; the
 corrected fit follows below.
 
 ```{r}
@@ -128,12 +128,13 @@ data.frame(
 
 ### The CR1 correction
 
-Left to its default, the clustered fit rescales the meat by
-$G / (G - 1) \times (n - 1) / (n - p)$, with $G = 160$ schools, $n = 7{,}185$
-students and $p = 3$ parameters, and refers its intervals to the
-t-distribution with $G - 1 = 159$ degrees of freedom. This is the convention of
-`sandwich::vcovCL(type = "HC1")` and of Stata's `regress`. With 160 schools
-the correction is small.
+By default, deli multiplies the meat of the clustered fit by
+$G / (G - 1) \times (n - 1) / (n - p)$, with $G = 160$ schools,
+$n = 7{,}185$ students, and $p = 3$ parameters. This is the variance correction
+used by `sandwich::vcovCL(type = "HC1")` and by Stata's `regress` with
+clustered standard errors. The confidence intervals use the t-distribution
+with $G - 1 = 159$ degrees of freedom. With 160 schools the correction is
+small: the variances are about 0.7% larger than the uncorrected ones.
 
 ```{r}
 #| label: ex2-cr1

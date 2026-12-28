@@ -177,23 +177,26 @@
 #' other, which is what [`predict()`][deli-predict] does as well. A design names
 #' no response, so `data` needs only the predictors.
 #'
-#' `df.residual()` is the degrees of freedom of the t-distribution the fit's
-#' intervals and P-values refer to, so a t interval formed from it is the one
-#' `confint()` reports. Under the HC1 correction that is the number of
-#' observations less the number of parameters. Under CR1, the default for a fit
-#' whose estimating functions were aggregated by [aggregate_efuncs()], it is the
-#' number of clusters less one, which stays positive when there are more
-#' parameters than clusters, as with cluster fixed effects. A fit that took no
-#' correction refers its inference to the standard normal rather than to any
-#' t-distribution, and `df.residual()` reports the observations less the
-#' parameters there as well; for a clustered fit the observations are the
-#' clusters. Every count it reads belongs to the fit rather than to a
+#' `df.residual()` reports the residual degrees of freedom. For a fit that
+#' applied a finite-sample correction, these are the degrees of freedom of the
+#' t-distribution its confidence intervals and P-values use, so a t interval
+#' formed from them is the one `confint()` reports. Under the HC1 correction
+#' that is the number of observations less the number of parameters. Under CR1,
+#' the default for a fit whose estimating functions were aggregated by
+#' [aggregate_efuncs()], it is the number of clusters less one, which stays
+#' positive when there are more parameters than clusters, as with cluster fixed
+#' effects. A fit that applied no correction uses the standard normal for its
+#' inference, and `df.residual()` reports the observations less the parameters
+#' for it, as under HC1. For a clustered fit, each cluster counts as one
+#' observation. Every count it reads belongs to the fit rather than to a
 #' specification, so it answers for a fit built from a `stacked_equations`
-#' function as readily as for a formula one. `weights()` returns the observation weights the fit was solved
-#' with, which reach a fit only through the formula interface. A formula fit
-#' specified without weights returns `NULL`, as [stats::weights()] does for an
-#' unweighted [stats::lm()] fit: a vector of ones would be indistinguishable
-#' from a fit weighted by ones.
+#' function as readily as for a formula one.
+#'
+#' `weights()` returns the observation weights the fit was solved with, which
+#' reach a fit only through the formula interface. A formula fit specified
+#' without weights returns `NULL`, as [stats::weights()] does for an unweighted
+#' [stats::lm()] fit: a vector of ones would be indistinguishable from a fit
+#' weighted by ones.
 #'
 #' `sigma()`, `logLik()`, and `deviance()` are errors for every fit, and say
 #' why. An M-estimator is defined by its estimating equations, which need come
@@ -245,7 +248,8 @@
 #' - `nobs()`: Integer number of observations.
 #' - `df.residual()`: Integer residual degrees of freedom: the number of
 #'   clusters less one under CR1, and the number of observations less the
-#'   number of parameters under HC1 or with no correction.
+#'   number of parameters under HC1 or with no correction, where each cluster
+#'   of an aggregated fit counts as one observation.
 #' - `fitted()`: Named numeric vector of fitted values on the response scale,
 #'   one per observation the fit was solved on.
 #' - `residuals()`: Named numeric vector of response residuals.

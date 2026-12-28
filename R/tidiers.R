@@ -18,15 +18,15 @@
 #'   reported as `0` alongside an infinite `s.value`; see [s_values()].
 #' - `glance()`: A single-row data.frame with model-level summaries: `nobs`,
 #'   `npar`, `estimator`, `finite_correction`, and the Hansen J-statistic of an
-#'   over-identified GMM fit in `j_statistic`, `j_df` and `j_p_value`.
+#'   over-identified GMM fit in `j_statistic`, `j_df`, and `j_p_value`.
 #'   `finite_correction` is the correction the fit applied, `"HC1"` or
 #'   `"CR1"`, or `NA` for none, which is not always the value the fit was
-#'   given: the default applies CR1 to a clustered fit, and `"none"` applies
-#'   nothing. The three
-#'   J columns are present on every fit and hold the typed missing value of
-#'   their own type where there is no such statistic, which is every
-#'   M-estimation fit and every just-identified or `subset` GMM fit; see
-#'   [GMMEstimator()] for what the statistic reads and where it is left unset.
+#'   given: a clustered fit left at the default `NULL` reports `"CR1"`, and a
+#'   fit given `"none"` reports `NA`. The three J columns are present on every
+#'   fit and hold the typed missing value of their own type where there is no
+#'   such statistic, which is every M-estimation fit and every just-identified
+#'   or `subset` GMM fit; see [GMMEstimator()] for what the statistic reads and
+#'   where it is left unset.
 #'
 #' @seealso [deli-augment], the third broom generic, which returns the
 #'   observation-level fitted values, intervals, and residuals, and [reexports]

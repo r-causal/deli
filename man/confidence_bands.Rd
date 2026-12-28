@@ -57,14 +57,15 @@ entire parameter vector, adjusting for multiple comparisons. The formula is:
 where \eqn{\hat{c}} is the adjusted critical value.
 }
 \details{
-The bands of a fitted estimator use its variance, which carries any
+The bands of a fitted estimator use its covariance matrix, including any
 finite-sample correction the fit applied, but the critical value always
-comes from the normal reference: the multivariate normal for sup-t and the
-standard normal for Bonferroni. \code{\link[=deli-generics]{confint()}} refers a
-corrected fit to the t-distribution instead, so on a clustered fit with few
-clusters, where the t quantile on \eqn{G - 1} degrees of freedom is well
-above the normal one, the simultaneous bands can be narrower than the
-pointwise intervals.
+comes from a normal reference: the multivariate normal for sup-t and the
+standard normal for Bonferroni. For a corrected fit,
+\code{\link[=deli-generics]{confint()}} uses the t-distribution instead. Under CR1 it
+has \eqn{G - 1} degrees of freedom, where G is the number of clusters, so
+with few clusters the pointwise t critical value can exceed the simultaneous
+one, and the simultaneous bands can be narrower than the pointwise
+intervals.
 }
 \examples{
 \dontshow{if (requireNamespace("MASS", quietly = TRUE)) withAutoprint(\{ # examplesIf}

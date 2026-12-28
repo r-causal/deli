@@ -181,10 +181,9 @@ check_estimator_init <- function(init) {
 
 #' Check that finite_correction names a supported correction
 #'
-#' Validates that `finite_correction` is either `NULL` or one of the supported
-#' correction strings, `"none"`, `"HC1"` and `"CR1"`, in any case. These are
-#' the values `resolve_finite_correction()` and [finite_sample_correction()]
-#' read.
+#' Validates that `finite_correction` is `NULL`, `"none"`, `"HC1"`, or
+#' `"CR1"`, in any case. These are the values `resolve_finite_correction()`
+#' reads.
 #'
 #' @param finite_correction The finite-sample correction supplied to an
 #'   estimator.

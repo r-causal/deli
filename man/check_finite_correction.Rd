@@ -14,9 +14,8 @@ estimator.}
 Invisible \code{NULL}. Raises an error if the value is unsupported.
 }
 \description{
-Validates that \code{finite_correction} is either \code{NULL} or one of the supported
-correction strings, \code{"none"}, \code{"HC1"} and \code{"CR1"}, in any case. These are
-the values \code{resolve_finite_correction()} and \code{\link[=finite_sample_correction]{finite_sample_correction()}}
-read.
+Validates that \code{finite_correction} is \code{NULL}, \code{"none"}, \code{"HC1"}, or
+\code{"CR1"}, in any case. These are the values \code{resolve_finite_correction()}
+reads.
 }
 \keyword{internal}

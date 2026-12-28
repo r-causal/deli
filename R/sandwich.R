@@ -563,25 +563,24 @@ abort_meat_not_invertible <- function(meat, call = rlang::caller_env()) {
 
 #' Resolve the finite-sample correction a fit applies
 #'
-#' Reads the correction the caller asked for against the estimating functions
-#' at the estimated values. The default `NULL` is CR1 for a return
-#' [aggregate_efuncs()] built, which it marks with the `deli_n_units`
-#' attribute, and no correction for any other. `"none"` is no correction
-#' whatever the return, and `"HC1"` and `"CR1"` are themselves on any return.
+#' When `finite_correction` is `NULL`, returns CR1 if the estimating functions
+#' at the estimated values carry the `deli_n_units` attribute that
+#' [aggregate_efuncs()] adds, and no correction otherwise. An explicit
+#' `"none"` is no correction, and an explicit `"HC1"` or `"CR1"` selects that
+#' correction whether or not the attribute is present.
 #'
-#' A return whose attribute did not survive the estimating function, such as
-#' one bound by `rbind()` from separately aggregated pieces, is read as
-#' unclustered: the default applies no correction to it, and an explicit
-#' `"CR1"` treats each of its columns as a cluster of one unit.
+#' Combining separately aggregated matrices with `rbind()` drops
+#' `deli_n_units`. Without the attribute, the default is no correction, and an
+#' explicit `"CR1"` treats each column as a cluster of one unit.
 #'
-#' @param finite_correction The correction the caller asked for: `NULL` or one
-#'   of the strings [check_finite_correction()] accepts, in any case.
-#' @param evald The estimating functions at the estimated values, as the
+#' @param finite_correction The requested correction: `NULL` or one of the
+#'   strings [check_finite_correction()] accepts, in any case.
+#' @param evald The estimating functions evaluated at the estimates, as the
 #'   estimating function returned them.
 #'
-#' @returns A list holding `correction`, which is `NULL`, `"HC1"` or `"CR1"`,
-#'   and `n_units`, the number of units before aggregation, or `NULL` for a
-#'   return that was not aggregated.
+#' @returns A list holding `correction`, which is `NULL`, `"HC1"`, or `"CR1"`,
+#'   and `n_units`, the number of units before aggregation, or `NULL` when the
+#'   `deli_n_units` attribute is absent.
 #'
 #' @noRd
 resolve_finite_correction <- function(finite_correction, evald) {
@@ -601,22 +600,24 @@ resolve_finite_correction <- function(finite_correction, evald) {
 #'
 #' Applies the HC1 correction, \eqn{meat \times n / (n - p)}, or the CR1
 #' correction for clustered estimating functions,
-#' \eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}, where G is the
-#' number of clusters and N the number of units they were formed from. CR1 is
-#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata's `regress`,
-#' and it is defined whenever there are at least two clusters and more units than
-#' parameters, however many parameters there are per cluster.
+#' \eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}. Here n is the
+#' number of columns of the estimating functions, p is the number of
+#' parameters, G is the number of clusters, and N is the number of units
+#' before aggregation. CR1 is the variance correction used by
+#' `sandwich::vcovCL(type = "HC1")` and by Stata's `regress` with clustered
+#' standard errors. It requires at least two clusters and more units than
+#' parameters, and it allows more parameters than clusters.
 #'
 #' @param meat A p-by-p meat matrix.
-#' @param n Integer number of observations: the columns of the estimating
-#'   functions, which are the clusters of an aggregated return.
+#' @param n Integer number of columns of the estimating functions. After
+#'   aggregation, this is the number of clusters.
 #' @param p Integer number of parameters.
 #' @param adjustment Character string or `NULL`. `"HC1"` and `"CR1"` are
 #'   supported.
 #' @param n_units Integer number of units before aggregation, read by CR1
-#'   only. Defaults to `n`, which treats each column as a cluster of one unit
-#'   and makes CR1 equal to HC1.
-#' @param call The frame a refusal of CR1 names.
+#'   only. Defaults to `n`, which treats each column as a cluster of one unit,
+#'   so that the CR1 and HC1 corrections of the meat are equal.
+#' @param call The frame to report an undefined CR1 correction against.
 #'
 #' @returns The corrected meat matrix.
 #'
@@ -1027,21 +1028,22 @@ check_summed_agreement <- function(
 #'   conditioning test and a caller who wants one applies it to the returned
 #'   matrix.
 #' @param finite_correction Character string or `NULL`. Finite-sample correction
-#'   applied to the meat matrix, read as [m_estimate()] reads it. `NULL`
-#'   (default) applies CR1 to a return [aggregate_efuncs()] built and no
-#'   correction to any other; `"none"` applies none; `"HC1"` rescales the meat
-#'   by \eqn{n / (n - p)}, where n is the number of columns of the return and p
-#'   the number of parameters; and `"CR1"` rescales it by
+#'   applied to the meat matrix, with the options of [m_estimate()]. `NULL`
+#'   (default) applies CR1 to estimating functions aggregated by
+#'   [aggregate_efuncs()] and no correction otherwise. `"none"` applies no
+#'   correction. `"HC1"` rescales the meat by \eqn{n / (n - p)}, where n is the
+#'   number of columns of the estimating functions and p the number of
+#'   parameters. `"CR1"` rescales it by
 #'   \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
-#'   clusters, N the number of units they were formed from, and p the length
+#'   clusters, N is the number of units before aggregation, and p is the length
 #'   of `theta`.
 #'
-#'   A return is recognized as aggregated by the attribute
-#'   [aggregate_efuncs()] attaches to it. A list of separately aggregated
-#'   pieces is bound into a matrix that keeps no attributes, so it is read as
-#'   unclustered and takes no correction by default, as a matrix bound from
-#'   those pieces with [base::rbind()] is. Aggregating the stacked
-#'   contributions in one call keeps the attribute.
+#'   Aggregated estimating functions are identified by the `deli_n_units`
+#'   attribute that [aggregate_efuncs()] adds to the matrix. Separately
+#'   aggregated matrices returned as a list, or combined with [base::rbind()],
+#'   lose the attribute when they are bound together, so they are read as
+#'   unaggregated and no correction is applied by default. To keep the
+#'   attribute, stack the contributions first and aggregate them in one call.
 #' @param summed_equations A function that takes a numeric vector `theta` and
 #'   returns the length-p vector of row sums of `stacked_equations` at `theta`,
 #'   or `NULL` (default) to derive those sums from the full p-by-n return.
@@ -1271,14 +1273,15 @@ compute_sandwich <- function(
 #' \deqn{\hat{\theta} \pm \hat{c}_{\alpha/2} \times \widehat{SE}(\hat{\theta})}
 #' where \eqn{\hat{c}} is the adjusted critical value.
 #'
-#' The bands of a fitted estimator use its variance, which carries any
+#' The bands of a fitted estimator use its covariance matrix, including any
 #' finite-sample correction the fit applied, but the critical value always
-#' comes from the normal reference: the multivariate normal for sup-t and the
-#' standard normal for Bonferroni. [`confint()`][deli-generics] refers a
-#' corrected fit to the t-distribution instead, so on a clustered fit with few
-#' clusters, where the t quantile on \eqn{G - 1} degrees of freedom is well
-#' above the normal one, the simultaneous bands can be narrower than the
-#' pointwise intervals.
+#' comes from a normal reference: the multivariate normal for sup-t and the
+#' standard normal for Bonferroni. For a corrected fit,
+#' [`confint()`][deli-generics] uses the t-distribution instead. Under CR1 it
+#' has \eqn{G - 1} degrees of freedom, where G is the number of clusters, so
+#' with few clusters the pointwise t critical value can exceed the simultaneous
+#' one, and the simultaneous bands can be narrower than the pointwise
+#' intervals.
 #'
 #' @param object A fitted `MEstimator` object, or a numeric vector of
 #'   parameter estimates.

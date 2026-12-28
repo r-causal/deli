@@ -70,14 +70,14 @@ offers an idiomatic R surface for the same work alongside them. The section
 | `m.estimate(solver, maxiter, tolerance, deriv_method, dx, allow_pinv)` | `estimate(m, solver, maxiter, tolerance, deriv_method, dx, allow_pinv)` | Different `solver` and `deriv_method` defaults (see below). |
 | `GMMEstimator(...)` | `GMMEstimator(...)` | R adds a `weight_matrix` property. |
 | `g.estimate(solver='bfgs', ...)` | `estimate(g, solver = "BFGS", ...)` | R accepts any `stats::optim()` method name. |
-| `m.confidence_intervals(alpha)` | `confidence_intervals(m, alpha)` | Both switch to the t-distribution under `finite_correction = "HC1"`; deli's CR1 uses G - 1 degrees of freedom (see below). |
+| `m.confidence_intervals(alpha)` | `confidence_intervals(m, alpha)` | Both switch to the t-distribution under `finite_correction = "HC1"`. Under CR1, deli uses G - 1 degrees of freedom, where G is the number of clusters (see below). |
 | `m.z_scores(null)` | `z_scores(m, null)` | |
 | `m.p_values(null)` | `p_values(m, null)` | |
 | `m.s_values(null)` | `s_values(m, null)` | |
 | `m.influence_functions()` | `influence_functions(m)` | |
 | `m.confidence_bands(subset, alpha, method, n_draws, seed)` | `confidence_bands(m, alpha, method, n_draws, seed)` | Different `n_draws` default (see below). |
 | `m.print_results(...)` | `print(m)` / `summary(m)` | Idiomatic replacement; `summary(m, alpha = ...)` supported. |
-| `compute_sandwich(...)` | `compute_sandwich(...)` | Exported in both. On a return built by `aggregate_efuncs()` the default `finite_correction` applies CR1 in deli and no correction in Python (see below). |
+| `compute_sandwich(...)` | `compute_sandwich(...)` | Exported in both. For estimating functions aggregated with `aggregate_efuncs()`, the default `finite_correction` applies CR1 in deli and no correction in Python (see below). |
 | `delta_method(theta, g, covariance, deriv_method, dx)` | `delta_method(object, transform, covariance, deriv_method, dx)` | `g` renamed `transform`; different `deriv_method` default. |
 | `compute_confidence_bands(...)` | `compute_confidence_bands(...)` | Both default to `n_draws = 1e5`; only the estimator method differs (see below). |
 | `logit`, `inverse_logit` | `logit`, `inverse_logit` | Required in place of `stats::qlogis()` and `stats::plogis()` under `deriv_method = "exact"` (see below). |
@@ -86,7 +86,7 @@ offers an idiomatic R surface for the same work alongside them. The section
 | `digamma(z)` | `deli_digamma(z)` | Renamed to avoid masking base R `digamma()`. At the poles (non-positive integers) `deli_digamma()` returns `NaN`, matching base R `digamma()`; SciPy returns `-Inf`. `NA` and `NaN` inputs propagate unchanged. |
 | `standard_normal_cdf`, `standard_normal_pdf` | `standard_normal_cdf`, `standard_normal_pdf` | Required in place of `stats::pnorm()` and `stats::dnorm()` under `deriv_method = "exact"` (see below). |
 | `robust_loss_functions(residual, loss, k, a, b)` | `robust_loss_functions(residuals, loss, k)` | Hampel thresholds passed as `k = c(a, b, c)` (see below). |
-| `aggregate_efuncs(est_funcs, group)` | `aggregate_efuncs(est_funcs, group)` | Takes a p-by-n matrix, one column per observation, and returns a p-by-g matrix, one column per group; `group` may be any vector R can split on. A fit of the aggregated return applies the CR1 correction by default in deli and none in Python (see below). |
+| `aggregate_efuncs(est_funcs, group)` | `aggregate_efuncs(est_funcs, group)` | Takes a p-by-n matrix, one column per observation, and returns a p-by-g matrix, one column per group; `group` may be any vector R can split on. For a fit of the aggregated estimating functions, deli applies CR1 by default and Python applies no correction (see below). |
 | `regression_predictions(...)` | `regression_predictions(...)` | Returns a data frame rather than a NumPy array. For a fit made through deli's formula interface, `augment()` is the idiomatic route to the same predictions. |
 | `aft_predictions_individual(...)` | `aft_predictions_individual(...)` | Returns a data frame rather than a NumPy array. |
 | `aft_predictions_function(...)` | `aft_predictions_function(...)` | Returns a data frame rather than a NumPy array. R adds `deriv_method` and `dx`. |
@@ -310,18 +310,21 @@ and rejects any distribution outside `"exponential"`, `"weibull"`, and
 
 ### Finite-sample correction and inference
 
-When `finite_correction = "HC1"` is set on the fit, both libraries
+When you set `finite_correction = "HC1"`, both libraries
 switch the confidence intervals and p-values from the standard normal to the
 t-distribution with `n_obs - n_params` degrees of freedom. This behavior already
 matches; no recipe is needed.
 
 Clustered fits differ. When the estimating functions are aggregated with
 `aggregate_efuncs()`, delicatessen applies no correction unless asked, while
-deli applies the CR1 correction by default: the meat is rescaled by
-G / (G - 1) * (n - 1) / (n - p) for G clusters formed from n units, which is
-the convention of R's `sandwich::vcovCL(type = "HC1")` and of Stata's
-`regress`, and the intervals and p-values refer to the t-distribution with
-G - 1 degrees of freedom. deli also accepts `finite_correction = "CR1"` on any fit, and
+deli applies the CR1 correction by default. CR1 multiplies the meat by
+G / (G - 1) * (n - 1) / (n - p), where G is the number of clusters, n is the
+number of units before aggregation, and p is the number of parameters. This is
+the variance correction used by R's `sandwich::vcovCL(type = "HC1")` and by
+Stata's `regress` with clustered standard errors. Under CR1, deli's intervals
+and p-values use the t-distribution with G - 1 degrees of freedom.
+
+deli also accepts `finite_correction = "CR1"` on any fit, and
 `finite_correction = "none"` to turn the correction off; neither value exists
 in delicatessen. To reproduce delicatessen's clustered results, pass
 `finite_correction = "none"`:

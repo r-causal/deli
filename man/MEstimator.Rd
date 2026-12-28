@@ -41,42 +41,46 @@ whether the subset lists it or not, so the same stack and the same \code{subset}
 give the two different values. The variance estimator ignores \code{subset}.}
 
 \item{finite_correction}{Character string naming a finite-sample correction
-of the meat matrix, or \code{NULL} (default) to choose one from the estimating
-functions. The value is read without regard to case. One of:
+of the meat matrix, or \code{NULL} (default) to choose one based on whether the
+estimating functions were aggregated. The value is case-insensitive. One
+of:
 \itemize{
 \item \code{NULL}: CR1 when the estimating functions were aggregated by
 \code{\link[=aggregate_efuncs]{aggregate_efuncs()}}, and no correction otherwise.
-\item \code{"none"}: no correction, on any fit. Python delicatessen applies no
-correction unless asked, so this reproduces its clustered variance.
+\item \code{"none"}: no correction for any fit. Python delicatessen applies no
+correction unless asked, so this reproduces the variance it reports for
+a clustered fit.
 \item \code{"HC1"}: rescales the meat by \eqn{n / (n - p)}, where n is the number
 of columns of the estimating functions and p the number of parameters.
 After aggregation the columns are the clusters, so HC1 cannot be applied
 to a fit with at least as many parameters as clusters.
 \item \code{"CR1"}: rescales the meat by
 \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
-clusters and N the number of units they were formed from. This is the
-convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata's
-\code{regress}. It is
-defined however many parameters there are per cluster, as with
-cluster fixed effects, and needs only two clusters and more units than
-parameters; a fit without them raises an error carrying the class
-\code{deli_finite_correction_undefined}. On a fit that was not aggregated
-each unit is its own cluster, so G = N and the variance is the HC1
-variance.
+clusters, N is the number of units before aggregation, and p is the
+number of parameters. This is the variance correction used by
+\code{sandwich::vcovCL(type = "HC1")} and by Stata's \code{regress} with
+clustered standard errors. It allows more parameters than clusters, as
+with cluster fixed effects, but requires at least two clusters and more
+units than parameters; a fit without them raises an error carrying the
+class \code{deli_finite_correction_undefined}. On a fit that was not
+aggregated, each unit is its own cluster, so G = N and the variance is
+the HC1 variance, though the degrees of freedom differ.
 }
 
-Under a correction, confidence intervals and P-values refer to the
+Under either correction, confidence intervals and P-values use the
 t-distribution rather than the standard normal, with \eqn{n - p} degrees
 of freedom under HC1 and \eqn{G - 1} under CR1, which is what
-\code{\link[=deli-generics]{df.residual()}} reports. The correction a fit
-applied is recorded in its \code{applied_correction} property and reported by
-\code{\link[=deli-display]{summary()}} and \code{\link[=deli-tidiers]{glance()}}.
+\code{\link[=deli-generics]{df.residual()}} reports. Without a correction, they use
+the standard normal. The correction a fit applied is recorded in its
+\code{applied_correction} property and reported by \code{\link[=deli-display]{summary()}}
+and \code{\link[=deli-tidiers]{glance()}}.
 
-A fit knows its estimating functions were aggregated from an attribute
-\code{\link[=aggregate_efuncs]{aggregate_efuncs()}} attaches to its return. An estimating function that
-discards it, for example by binding separately aggregated pieces with
-\code{rbind()}, is read as unaggregated; aggregating the stacked contributions
-once keeps it.}
+A fit identifies aggregated estimating functions by the \code{deli_n_units}
+attribute that \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} adds to the matrix. Combining
+separately aggregated matrices with \code{rbind()} drops the attribute, so the
+result is read as unaggregated and no correction is applied by default.
+To keep the attribute, stack the contributions first and aggregate them
+in one call.}
 
 \item{summed_equations}{A function that takes a numeric vector \code{theta} and
 returns the length-p vector of row sums of \code{stacked_equations} at \code{theta},

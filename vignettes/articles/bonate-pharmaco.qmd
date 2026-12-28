@@ -136,7 +136,7 @@ confint(estr)
 
 To account for the fact that observations within a participant are not independent, we use `aggregate_efuncs` to collapse the contributions by unique subject IDs. The dimension of the new estimating functions will be 3-by-12, to reflect the fact that there are only 12 independent observations.
 
-A fit of aggregated estimating functions applies the CR1 small-sample correction by default in deli, which delicatessen does not, so this chunk passes `finite_correction = "none"` to show the uncorrected cluster sandwich first.
+By default, deli applies the CR1 small-sample correction to aggregated estimating functions, and delicatessen does not. To show the uncorrected cluster sandwich first, this chunk passes `finite_correction = "none"`.
 
 ```{r}
 #| label: emax-clustered
@@ -182,9 +182,9 @@ sqrt(diag(vcov(estr)))
 confint(estr)
 ```
 
-Here, we see the variance increase a bit further (due to the additional correction). HC1 treats the 12 subjects as the observations and rescales the meat by $12 / (12 - 3)$.
+Here, we see the variance increase further (due to the additional correction). HC1 treats the 12 subjects as the observations and multiplies the meat by $12 / (12 - 3) = 4/3$, so the variances are a third larger than the uncorrected ones.
 
-The correction deli applies to a clustered fit by default is CR1 instead, which rescales the meat by $G / (G - 1) \times (n - 1) / (n - p)$, where $G = 12$ is the number of subjects, $n$ the number of measurements and $p = 3$ the number of parameters, and refers the intervals to the t-distribution with $G - 1 = 11$ degrees of freedom. This is the convention of `sandwich::vcovCL(type = "HC1")` and of Stata's `regress`.
+By default, deli applies CR1 to a clustered fit instead. CR1 multiplies the meat by $G / (G - 1) \times (n - 1) / (n - p)$, where $G = 12$ is the number of subjects, $n$ is the number of measurements, and $p = 3$ is the number of parameters. This is the variance correction used by `sandwich::vcovCL(type = "HC1")` and by Stata's `regress` with clustered standard errors. The confidence intervals use the t-distribution with $G - 1 = 11$ degrees of freedom.
 
 ```{r}
 #| label: emax-cr1

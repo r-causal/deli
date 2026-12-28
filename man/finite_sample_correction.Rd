@@ -16,8 +16,8 @@ finite_sample_correction(
 \arguments{
 \item{meat}{A p-by-p meat matrix.}
 
-\item{n}{Integer number of observations: the columns of the estimating
-functions, which are the clusters of an aggregated return.}
+\item{n}{Integer number of columns of the estimating functions. After
+aggregation, this is the number of clusters.}
 
 \item{p}{Integer number of parameters.}
 
@@ -25,10 +25,10 @@ functions, which are the clusters of an aggregated return.}
 supported.}
 
 \item{n_units}{Integer number of units before aggregation, read by CR1
-only. Defaults to \code{n}, which treats each column as a cluster of one unit
-and makes CR1 equal to HC1.}
+only. Defaults to \code{n}, which treats each column as a cluster of one unit,
+so that the CR1 and HC1 corrections of the meat are equal.}
 
-\item{call}{The frame a refusal of CR1 names.}
+\item{call}{The frame to report an undefined CR1 correction against.}
 }
 \value{
 The corrected meat matrix.
@@ -36,10 +36,12 @@ The corrected meat matrix.
 \description{
 Applies the HC1 correction, \eqn{meat \times n / (n - p)}, or the CR1
 correction for clustered estimating functions,
-\eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}, where G is the
-number of clusters and N the number of units they were formed from. CR1 is
-the convention of \code{sandwich::vcovCL(type = "HC1")} and of Stata's \code{regress},
-and it is defined whenever there are at least two clusters and more units than
-parameters, however many parameters there are per cluster.
+\eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}. Here n is the
+number of columns of the estimating functions, p is the number of
+parameters, G is the number of clusters, and N is the number of units
+before aggregation. CR1 is the variance correction used by
+\code{sandwich::vcovCL(type = "HC1")} and by Stata's \code{regress} with clustered
+standard errors. It requires at least two clusters and more units than
+parameters, and it allows more parameters than clusters.
 }
 \keyword{internal}

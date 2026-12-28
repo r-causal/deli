@@ -92,12 +92,12 @@ print_estimator <- function(x, label, subset = NULL) {
 #' means and where its reference distribution holds. No other fit has one, so no
 #' other output carries the line.
 #'
-#' A fit that applied a finite-sample correction names it: `print()` adds a
-#' `Correction` line to the counts, and `summary()` adds one that also gives the
-#' degrees of freedom of the t-distribution its limits and P-values refer to,
-#' \eqn{n - p} under HC1 and \eqn{G - 1} under the CR1 correction a clustered
-#' fit takes by default. See `finite_correction` in [m_estimate()]. A fit that
-#' applied none carries neither line.
+#' When a fit applied a finite-sample correction, `print()` adds a `Correction`
+#' line naming it to the counts. `summary()` adds a `Correction` line that also
+#' gives the degrees of freedom of the t-distribution used for the limits and
+#' P-values: \eqn{n - p} under HC1 and \eqn{G - 1} under CR1, the default for
+#' a clustered fit. Without a correction, neither line appears. See
+#' `finite_correction` in [m_estimate()].
 #'
 #' The `S` column reads `Inf` when a P-value underflows to exactly zero, for the
 #' reason [s_values()] gives. The `P` column reports that same underflow as

@@ -646,9 +646,11 @@ test_that("fitted() and residuals() abort before an estimator is estimated", {
 # object, and the two answers they can give divide the same way the accessors
 # above do.
 #
-# `df.residual()` is the residual degrees of freedom, the observations less the
-# parameters, and both counts are properties of every fit however it was built,
-# so it answers for a `stacked_equations` fit as readily as for a formula one.
+# `df.residual()` is the residual degrees of freedom. For the unclustered fits
+# here, which apply no correction, that is the observations less the
+# parameters; test-cluster-correction.R covers what it reports under HC1 and
+# CR1. Every count it reads is a property of every fit however it was built, so
+# it answers for a `stacked_equations` fit as readily as for a formula one.
 # `weights()` reports the weights the fit was solved with, which reach a fit
 # only through the formula interface, so it is a specification accessor and
 # aborts like the rest of them for a fit that records none. An unweighted

@@ -16,25 +16,29 @@
 #' [MEstimator()]. This changes the effective sample size used by the
 #' empirical sandwich variance estimator.
 #'
-#' A fit whose estimating functions were aggregated applies the CR1
-#' small-sample correction by default, rescaling the meat by
-#' \eqn{G / (G - 1) \times (n - 1) / (n - p)} for G groups formed from n
-#' observations with p parameters, and refers its confidence intervals and
-#' P-values to the t-distribution with \eqn{G - 1} degrees of freedom. This is
-#' the convention of `sandwich::vcovCL(type = "HC1")` and of Stata's `regress`,
-#' and it is defined however many parameters there are per group. Pass
-#' `finite_correction = "none"` to [m_estimate()], [MEstimator()],
-#' [gmm_estimate()] or [GMMEstimator()] for the uncorrected cluster sandwich and
-#' the standard normal reference, which is what Python delicatessen reports;
-#' see `finite_correction` in [m_estimate()] for the other options.
+#' By default, a fit whose estimating functions were aggregated applies the CR1
+#' small-sample correction. CR1 multiplies the meat by
+#' \eqn{G / (G - 1) \times (n - 1) / (n - p)}, where G is the number of groups,
+#' n is the number of observations before aggregation, and p is the number of
+#' parameters. This is the variance correction used by
+#' `sandwich::vcovCL(type = "HC1")` and by Stata's `regress` with clustered
+#' standard errors. CR1 allows more parameters than groups, but it requires at
+#' least two groups and more observations than parameters. Confidence intervals
+#' and P-values use the t-distribution with \eqn{G - 1} degrees of freedom.
 #'
-#' The fit recognizes an aggregated return by the `deli_n_units` attribute this
-#' function attaches to it. An estimating function that returns the matrix as
-#' it comes back keeps the attribute. One that binds separately aggregated
-#' pieces with [base::rbind()], which keeps no attributes, is read as an
-#' unaggregated return and takes no correction by default, and so is a list of
-#' such pieces returned to [compute_sandwich()], which binds them the same way;
-#' aggregating the stacked contributions in one call avoids that.
+#' To reproduce the uncorrected cluster sandwich and standard normal inference
+#' that Python delicatessen reports, pass `finite_correction = "none"` to
+#' [m_estimate()], [MEstimator()], [gmm_estimate()], or [GMMEstimator()]. See
+#' `finite_correction` in [m_estimate()] for the other options.
+#'
+#' The fit identifies aggregated estimating functions by the `deli_n_units`
+#' attribute that this function adds to the matrix. An estimating function that
+#' returns the matrix unchanged preserves the attribute. Combining separately
+#' aggregated matrices with [base::rbind()] drops it, and so does returning a
+#' list of them to [compute_sandwich()], which binds them the same way. Either
+#' is read as unaggregated, and no correction is applied by default. To keep
+#' the attribute, stack the contributions first and call `aggregate_efuncs()`
+#' once.
 #'
 #' @param est_funcs A p-by-n matrix of estimating function contributions,
 #'   where p is the number of parameters and n is the number of observations.
@@ -51,10 +55,10 @@
 #'   label rather than by factor-level order and carry those labels; a level
 #'   with no observations contributes no column and so no label.
 #'
-#'   The matrix carries a `deli_n_units` attribute holding n, the number of
-#'   observations that were aggregated. An input that carries the attribute
-#'   already, because it was itself aggregated, passes its own count on
-#'   instead, so a second aggregation still counts the original observations.
+#'   The `deli_n_units` attribute records n, the number of observations before
+#'   aggregation. If the input already has this attribute because it was itself
+#'   aggregated, its count is kept, so a second aggregation still counts the
+#'   original observations.
 #'
 #' @examples
 #' # Fifty clusters of four observations, sharing a cluster-level shift in y
@@ -68,8 +72,9 @@
 #'
 #' m <- m_estimate(stacked_equations = psi, init = mean(y))
 #'
-#' # Cluster-robust standard error, larger than the naive independence version.
-#' # The CR1 small-sample correction is applied by default.
+#' # Cluster-robust standard error, which in this example is larger than the
+#' # standard error that assumes independent observations. The CR1 small-sample
+#' # correction is applied by default.
 #' sqrt(diag(vcov(m)))
 #'
 #' # The uncorrected cluster sandwich, as Python delicatessen reports it
