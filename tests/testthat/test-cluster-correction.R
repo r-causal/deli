@@ -519,6 +519,8 @@ test_that("compute_sandwich() counts parameters, not equations, under CR1", {
     finite_correction = "none"
   )
 
+  # Both sides are built from the same exact bread and meat; the measured
+  # difference is zero on macOS, far inside the 1e-10 tolerance.
   expect_equal(
     unname(compute_sandwich(psi, coef(fit), deriv_method = "exact")) /
       n_clusters,

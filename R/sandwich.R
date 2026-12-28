@@ -1234,10 +1234,18 @@ compute_sandwich <- function(
     # Step 2: Meat matrix
     meat <- compute_meat(evald)
     meat <- meat / n_obs
+    # CR1 counts the parameters, as the fits do, so the sandwich of an
+    # over-identified stack agrees with the variance its GMM fit reports. HC1
+    # keeps counting the equations, which is what it has always read here.
+    correction_p <- if (identical(resolved$correction, "CR1")) {
+      length(theta)
+    } else {
+      n_params
+    }
     meat <- finite_sample_correction(
       meat,
       n_obs,
-      n_params,
+      correction_p,
       resolved$correction,
       n_units = resolved$n_units %||% n_obs,
       call = call
