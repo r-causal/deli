@@ -422,6 +422,64 @@ test_that("glance() reports the correction that was applied", {
   )
 })
 
+# ---- residual degrees of freedom ---------------------------------------------
+#
+# df.residual() reports the degrees of freedom of the t reference the fit's
+# intervals and P-values use, so a caller who forms a t interval from it gets
+# the one confint() reports. Under CR1 that is G - 1 rather than G - p, which
+# would be negative with cluster fixed effects. HC1 refers to t(n - p) and
+# reports it. A fit with no correction refers to the normal and keeps the
+# observations less the parameters.
+
+test_that("df.residual() under CR1 is the number of clusters less one", {
+  d <- clustered_logistic_data()
+  fit <- fit_clustered_logistic()
+
+  expect_identical(stats::df.residual(fit), length(unique(d$cl)) - 1L)
+  expect_identical(stats::df.residual(fit), as.integer(summary(fit)@df))
+})
+
+test_that("df.residual() under CR1 stays positive when p exceeds G", {
+  fit <- fit_fixed_effect()
+
+  expect_identical(stats::df.residual(fit), 3L)
+  expect_identical(stats::df.residual(fit), as.integer(summary(fit)@df))
+})
+
+test_that("df.residual() forms the interval confint() reports under CR1", {
+  fit <- fit_clustered_logistic()
+  se <- unname(sqrt(diag(vcov(fit))))
+  q <- stats::qt(0.975, df = stats::df.residual(fit))
+
+  expect_equal(unname(confint(fit)[, 2]), unname(coef(fit)) + q * se)
+})
+
+test_that("df.residual() under HC1 and with no correction is G - p", {
+  d <- clustered_logistic_data()
+  hc1 <- fit_clustered_logistic(finite_correction = "HC1")
+  none <- fit_clustered_logistic(finite_correction = "none")
+  expected <- length(unique(d$cl)) - 2L
+
+  expect_identical(stats::df.residual(hc1), expected)
+  expect_identical(stats::df.residual(hc1), as.integer(summary(hc1)@df))
+  expect_identical(stats::df.residual(none), expected)
+})
+
+test_that("df.residual() on an unclustered fit follows the correction", {
+  n <- nrow(mtcars)
+
+  expect_identical(stats::df.residual(unclustered_fit()), n - 3L)
+  expect_identical(
+    stats::df.residual(unclustered_fit(finite_correction = "HC1")),
+    n - 3L
+  )
+  # Every unit is its own cluster, so G - 1 is n - 1.
+  expect_identical(
+    stats::df.residual(unclustered_fit(finite_correction = "CR1")),
+    n - 1L
+  )
+})
+
 # ---- what carries the clustering through -------------------------------------
 
 test_that("aggregate_efuncs() records the number of units it aggregated", {
