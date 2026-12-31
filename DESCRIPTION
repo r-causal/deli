@@ -38,6 +38,7 @@ Suggests:
     readxl,
     rmarkdown,
     sandwich,
+    survival,
     testthat (>= 3.0.0),
     yaml
 VignetteBuilder:

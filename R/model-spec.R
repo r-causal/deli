@@ -105,7 +105,9 @@ per_observation_ee_args <- function() {
     "delta",
     "q_eval",
     "dose",
-    "response"
+    "response",
+    # The stratum each unit belongs to in a conditional logistic regression.
+    "strata"
   )
 }
 
