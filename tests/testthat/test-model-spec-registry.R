@@ -84,6 +84,8 @@ ee_formal_kinds <- function() {
     q_eval = "per_observation",
     dose = "per_observation",
     response = "per_observation",
+    # The stratum each unit belongs to in a conditional logistic regression.
+    strata = "per_observation",
     # The outcome distribution and how the mean is linked to the design, and
     # the fixed variance power the tweedie reads from `hyperparameter`.
     distribution = "specification",
