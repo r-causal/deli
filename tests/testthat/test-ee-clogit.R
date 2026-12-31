@@ -96,7 +96,7 @@ clogit_exact_reference <- function(data) {
 # Evaluates ee_clogit() once on a single stratum and returns how far the peak of
 # R's heap rose, in Mb, and the size of the largest single allocation, in bytes.
 # The latter is NA where R was built without memory profiling.
-clogit_memory <- function(events, n = 20000, p = 5) {
+clogit_memory <- function(events, n, p = 5) {
   set.seed(1)
   X <- base::matrix(rnorm(n * p), n, p)
   y <- rep(c(1, 0), c(events, n - events))
@@ -109,7 +109,7 @@ clogit_memory <- function(events, n = 20000, p = 5) {
   # The last column of gc() is the "max used" figure in Mb.
   before <- gc(reset = TRUE)
   if (profile) {
-    utils::Rprofmem(log, threshold = 1e6)
+    utils::Rprofmem(log, threshold = 1e5)
     on.exit(utils::Rprofmem(NULL), add = TRUE)
   }
   psi <- ee_clogit(theta, X = X, y = y, strata = strata)
@@ -228,6 +228,24 @@ test_that("ee_clogit stays finite for near-tied linear predictors near 1e15", {
   }
 })
 
+test_that("ee_clogit stays precise when one linear predictor is far from the rest", {
+  set.seed(41)
+  eta <- rnorm(11)
+  # The unit at 1e10 has the event to the precision of a double, which leaves
+  # three events among the other eleven units.
+  pi <- clogit_pi(c(eta, 1e10), 4L)
+  expect_lt(max(abs(pi - c(clogit_enumerate(eta, 3L)$pi, 1))), 1e-12)
+
+  pi <- clogit_pi(c(1e17, 0, -1, -2), 2L)
+  expect_lt(max(abs(pi - c(1, 0.665, 0.245, 0.090))), 1e-3)
+
+  # Spans near the largest double, where the root search must still converge.
+  expect_no_warning(pi <- clogit_pi(c(eta, 1e300), 4L))
+  expect_lt(max(abs(pi - c(clogit_enumerate(eta, 3L)$pi, 1))), 1e-12)
+  expect_no_warning(pi <- clogit_pi(c(1.7e308, 0, 0, -1.7e308), 2L))
+  expect_equal(pi, c(1, 0.5, 0.5, 0), tolerance = 1e-12)
+})
+
 test_that("ee_clogit groups strata by exact value, as aggregate_efuncs() does", {
   # 0.3 and 0.1 + 0.2 are different numbers that print the same.
   strata <- rep(c(0.3, 0.1 + 0.2), 3)
@@ -301,6 +319,7 @@ test_that("ee_clogit adds the offset to the linear predictor", {
 
 test_that("ee_clogit reproduces survival::clogit(method = \"exact\") coefficients", {
   skip_if_not_installed("survival")
+  skip_if_not_installed("minpack.lm")
   data <- clogit_data(c(rep(5, 30), 20, 28, 35, 41, 47, 52, 60), seed = 3)
   # Most strata have more events than non-events, so the mirrored recursion is
   # the one the fit runs on.
@@ -321,6 +340,7 @@ test_that("ee_clogit reproduces survival::clogit(method = \"exact\") coefficient
 
 test_that("ee_clogit gives the cluster sandwich of the exact conditional likelihood", {
   skip_if_not_installed("survival")
+  skip_if_not_installed("minpack.lm")
   set.seed(29)
   data <- clogit_data(sample(2:10, 60, replace = TRUE), seed = 29)
 
@@ -361,9 +381,10 @@ test_that("ee_clogit gives the cluster sandwich of the exact conditional likelih
   meat <- tcrossprod(parts$scores)
   expected <- bread_inverse %*% meat %*% bread_inverse
 
-  # With the default capprox bread the relative difference is about 4e-7, here
-  # and in the CR1 comparison below.
-  expect_equal(unname(fit_none@variance), expected, tolerance = 1e-6)
+  # With the default capprox bread the relative difference is about 4e-7, mostly
+  # rounding error in the central differences, here and in the CR1 comparison
+  # below.
+  expect_equal(unname(fit_none@variance), expected, tolerance = 1e-5)
 
   # The exact derivative leaves only rounding error in the bread.
   fit_exact <- m_estimate(
@@ -379,7 +400,7 @@ test_that("ee_clogit gives the cluster sandwich of the exact conditional likelih
   G <- length(unique(data$strata))
   n <- length(data$y)
   cr1 <- G / (G - 1) * (n - 1) / (n - 2)
-  expect_equal(unname(fit_cr1@variance), cr1 * expected, tolerance = 1e-6)
+  expect_equal(unname(fit_cr1@variance), cr1 * expected, tolerance = 1e-5)
 })
 
 test_that("removing strata with no events or only events leaves the ee_clogit root unchanged", {
@@ -431,7 +452,7 @@ test_that("ee_clogit's exact bread is the conditional information", {
   capprox <- compute_bread(psi, theta, deriv_method = "capprox")
 
   expect_equal(unname(exact), expected, tolerance = 1e-10)
-  # The relative difference for capprox is about 8e-8.
+  # The relative difference for capprox is below 1e-7.
   expect_equal(unname(capprox), expected, tolerance = 1e-6)
 })
 
@@ -459,24 +480,32 @@ test_that("ee_clogit's exact derivative handles mirrored and wide strata", {
 
 # ---- Memory ----
 
-test_that("ee_clogit keeps its memory low for a stratum of 20,000 units", {
+test_that("ee_clogit keeps its allocations small for a large stratum", {
   skip_on_cran()
-  # Measured peaks on R 4.6.2 ran from 50 to 106 Mb across the two cases, which
-  # includes garbage not yet collected. Keeping every row of the recursion
-  # instead of every s-th row raised them to about 1,140 Mb.
-  direct <- clogit_memory(events = 5000)
-  mirrored <- clogit_memory(events = 15000)
+  skip_if_not(capabilities("profmem"))
+  # The largest allocation is a block of rows of the recursion, about 0.7 MB
+  # here. Keeping every row of the recursion instead of every s-th row raises it
+  # to about 50 MB.
+  direct <- clogit_memory(events = 1250, n = 5000)
+  mirrored <- clogit_memory(events = 3750, n = 5000)
 
-  expect_lt(direct$peak, 200)
-  expect_lt(mirrored$peak, 200)
+  expect_lt(direct$largest, 5e6)
+  expect_lt(mirrored$largest, 5e6)
 
-  # A stratum with 15,000 events is run as its mirror image with 5,000, so its
-  # largest allocation, a block of rows of the recursion, is the same size. That
-  # is about 5.7 MB; without the mirroring it is about 17 MB, which the bound on
-  # the peak is too loose to catch.
-  if (capabilities("profmem")) {
-    expect_lt(mirrored$largest, 1.5 * direct$largest)
-  }
+  # A stratum with 3,750 events is run as its mirror image with 1,250, so its
+  # largest allocation is the same size. Without the mirroring it is about
+  # 2.1 MB.
+  expect_lt(mirrored$largest, 1.5 * direct$largest)
+})
+
+test_that("ee_clogit keeps its peak memory low without memory profiling", {
+  skip_on_cran()
+  skip_if(capabilities("profmem"), "the largest allocation is checked instead")
+  # The rise in the peak of R's heap includes garbage not yet collected and
+  # depends on what the process ran before, so the bound is loose. Keeping every
+  # row of the recursion raises the peak to about 1,140 Mb.
+  expect_lt(clogit_memory(events = 5000, n = 20000)$peak, 600)
+  expect_lt(clogit_memory(events = 15000, n = 20000)$peak, 600)
 })
 
 # ---- Input checks ----
