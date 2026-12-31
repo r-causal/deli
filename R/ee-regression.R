@@ -896,14 +896,22 @@ clogit_probabilities <- function(eta, y, strata) {
 #' so that the \eqn{p_i} sum to T. Then P(S = T) is near its largest value,
 #' and the probabilities the recursion works with stay far from underflow.
 #'
-#' The largest linear predictor is subtracted from all of them first, which
-#' leaves \eqn{\pi_i} unchanged and means that only their differences matter,
-#' however large they are. The shift is then bracketed from the stratum's own
-#' linear predictors. At `qlogis(T / n) - max(eta)` every \eqn{p_i} is at most
-#' T / n, so their sum is at most T, and at `qlogis(T / n) - min(eta)` it is at
-#' least T. The shift is found on plain numbers and not differentiated:
-#' \eqn{\pi_i} does not depend on it, so the derivative taken with the shift
-#' held fixed is the derivative of \eqn{\pi_i}.
+#' The T-th largest linear predictor is subtracted from all of them first,
+#' which leaves \eqn{\pi_i} unchanged, and each difference is then held between
+#' -1,000 and 1,000. A unit more than 1,000 from that value has a conditional
+#' probability within \eqn{n e^{-1000}} of zero or one, which is zero or one in
+#' double precision. Each difference is rounded relative to its own size, so the
+#' units close to that value keep full precision however far away the others
+#' are. The probabilities are therefore exact to rounding error for the linear
+#' predictors as stored, over any span. The stored values are still limited by
+#' the spacing of doubles, which is 0.125 near 1e15.
+#'
+#' The shift is then bracketed from the stratum's own linear predictors. At
+#' `qlogis(T / n) - max(eta)` every \eqn{p_i} is at most T / n, so their sum is
+#' at most T, and at `qlogis(T / n) - min(eta)` it is at least T. The shift is
+#' found on plain numbers and not differentiated: \eqn{\pi_i} does not depend on
+#' it, so the derivative taken with the shift held fixed is the derivative of
+#' \eqn{\pi_i}.
 #'
 #' The distribution of the partial sums of the first k units comes from the
 #' recursion \eqn{F_k(t) = F_{k-1}(t)(1 - p_k) + F_{k-1}(t - 1) p_k}, and that
@@ -940,10 +948,10 @@ clogit_stratum <- function(eta, events, d_eta = NULL) {
     ))
   }
 
-  # A difference too large for a double overflows to -Inf, which would make the
-  # upper end of the bracket infinite, so it is held at the most negative finite
-  # number.
-  eta <- pmax(eta - max(eta), -.Machine$double.xmax)
+  # `events` is the count after any mirroring. The limit of 1,000 also keeps the
+  # bracket below narrow, and brings back a difference that overflowed.
+  pivot <- sort(eta, decreasing = TRUE)[events]
+  eta <- pmin(pmax(eta - pivot, -1000), 1000)
   bracket <- stats::qlogis(events / n) - c(max(eta), min(eta))
   if (bracket[2] - bracket[1] < 1e-12) {
     shift <- bracket[1]
