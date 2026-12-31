@@ -93,6 +93,43 @@ clogit_exact_reference <- function(data) {
   )
 }
 
+# Evaluates ee_clogit() once on a single stratum and returns how far the peak of
+# R's heap rose, in Mb, and the size of the largest single allocation, in bytes.
+# The latter is NA where R was built without memory profiling.
+clogit_memory <- function(events, n = 20000, p = 5) {
+  set.seed(1)
+  X <- base::matrix(rnorm(n * p), n, p)
+  y <- rep(c(1, 0), c(events, n - events))
+  strata <- rep(1, n)
+  theta <- rep(0.1, p)
+  profile <- capabilities("profmem")
+  log <- tempfile()
+  on.exit(unlink(log))
+
+  # The last column of gc() is the "max used" figure in Mb.
+  before <- gc(reset = TRUE)
+  if (profile) {
+    utils::Rprofmem(log, threshold = 1e6)
+    on.exit(utils::Rprofmem(NULL), add = TRUE)
+  }
+  psi <- ee_clogit(theta, X = X, y = y, strata = strata)
+  if (profile) {
+    utils::Rprofmem(NULL)
+  }
+  after <- gc()
+
+  largest <- NA_real_
+  if (profile) {
+    # Each logged allocation starts with its size; other lines do not.
+    lines <- grep("^[0-9]", readLines(log), value = TRUE)
+    largest <- max(as.numeric(sub(" *:.*$", "", lines)))
+  }
+  list(
+    peak = sum(after[, ncol(after)]) - sum(before[, ncol(before)]),
+    largest = largest
+  )
+}
+
 # ---- The conditional probabilities ----
 
 test_that("ee_clogit agrees with enumeration for strata of 2 to 11 units", {
@@ -176,6 +213,36 @@ test_that("ee_clogit probabilities sum to the number of events in a stratum of 2
   expect_equal(sum(pi), 600, tolerance = 1e-10)
 })
 
+test_that("ee_clogit stays finite for near-tied linear predictors near 1e15", {
+  # Doubles near 1e15 are 0.125 apart, so these differ by one step.
+  eta <- 1e15 + c(0, 0, 0.125, 0, 0)
+  for (events in 1:4) {
+    pi <- clogit_pi(eta, events)
+    expect_true(all(is.finite(pi)))
+    expect_equal(sum(pi), events, tolerance = 1e-10)
+    expect_equal(
+      pi,
+      clogit_enumerate(eta - 1e15, events)$pi,
+      tolerance = 1e-12
+    )
+  }
+})
+
+test_that("ee_clogit groups strata by exact value, as aggregate_efuncs() does", {
+  # 0.3 and 0.1 + 0.2 are different numbers that print the same.
+  strata <- rep(c(0.3, 0.1 + 0.2), 3)
+  X <- base::matrix(c(0.5, -1, 2, 0.3, 1.1, -0.7), ncol = 1)
+  y <- c(1, 1, 0, 0, 1, 0)
+
+  psi <- ee_clogit(0.7, X = X, y = y, strata = strata)
+
+  expect_identical(
+    psi,
+    ee_clogit(0.7, X = X, y = y, strata = rep(c(1, 2), 3))
+  )
+  expect_identical(ncol(aggregate_efuncs(psi, group = strata)), 2L)
+})
+
 test_that("ee_clogit columns follow the rows when the rows are permuted", {
   data <- clogit_data(c(3, 6, 9, 15), seed = 21)
   theta <- c(0.5, -0.3)
@@ -245,7 +312,7 @@ test_that("ee_clogit reproduces survival::clogit(method = \"exact\") coefficient
       group = data$strata
     )
   }
-  fit <- m_estimate(stacked_equations = psi, init = c(0, 0))
+  fit <- m_estimate(stacked_equations = psi, init = c(0, 0), solver = "lm")
 
   ref <- clogit_exact_reference(data)
 
@@ -266,9 +333,14 @@ test_that("ee_clogit gives the cluster sandwich of the exact conditional likelih
   fit_none <- m_estimate(
     stacked_equations = psi,
     init = c(0, 0),
+    solver = "lm",
     finite_correction = "none"
   )
-  fit_cr1 <- m_estimate(stacked_equations = psi, init = c(0, 0))
+  fit_cr1 <- m_estimate(
+    stacked_equations = psi,
+    init = c(0, 0),
+    solver = "lm"
+  )
 
   ref <- clogit_exact_reference(data)
   expect_equal(
@@ -289,12 +361,15 @@ test_that("ee_clogit gives the cluster sandwich of the exact conditional likelih
   meat <- tcrossprod(parts$scores)
   expected <- bread_inverse %*% meat %*% bread_inverse
 
+  # With the default capprox bread the relative difference is about 4e-7, here
+  # and in the CR1 comparison below.
   expect_equal(unname(fit_none@variance), expected, tolerance = 1e-6)
 
   # The exact derivative leaves only rounding error in the bread.
   fit_exact <- m_estimate(
     stacked_equations = psi,
     init = c(0, 0),
+    solver = "lm",
     finite_correction = "none",
     deriv_method = "exact"
   )
@@ -307,7 +382,7 @@ test_that("ee_clogit gives the cluster sandwich of the exact conditional likelih
   expect_equal(unname(fit_cr1@variance), cr1 * expected, tolerance = 1e-6)
 })
 
-test_that("removing strata without exposure variation leaves the ee_clogit root unchanged", {
+test_that("removing strata with no events or only events leaves the ee_clogit root unchanged", {
   data <- clogit_data(c(rep(4, 20), 15, 25), seed = 31)
   y <- data$y
   # Two strata with no events and two with only events.
@@ -356,6 +431,7 @@ test_that("ee_clogit's exact bread is the conditional information", {
   capprox <- compute_bread(psi, theta, deriv_method = "capprox")
 
   expect_equal(unname(exact), expected, tolerance = 1e-10)
+  # The relative difference for capprox is about 8e-8.
   expect_equal(unname(capprox), expected, tolerance = 1e-6)
 })
 
@@ -381,7 +457,43 @@ test_that("ee_clogit's exact derivative handles mirrored and wide strata", {
   expect_equal(unname(exact), unname(capprox), tolerance = 1e-7)
 })
 
+# ---- Memory ----
+
+test_that("ee_clogit keeps its memory low for a stratum of 20,000 units", {
+  skip_on_cran()
+  # Measured peaks on R 4.6.2 ran from 50 to 106 Mb across the two cases, which
+  # includes garbage not yet collected. Keeping every row of the recursion
+  # instead of every s-th row raised them to about 1,140 Mb.
+  direct <- clogit_memory(events = 5000)
+  mirrored <- clogit_memory(events = 15000)
+
+  expect_lt(direct$peak, 200)
+  expect_lt(mirrored$peak, 200)
+
+  # A stratum with 15,000 events is run as its mirror image with 5,000, so its
+  # largest allocation, a block of rows of the recursion, is the same size. That
+  # is about 5.7 MB; without the mirroring it is about 17 MB, which the bound on
+  # the peak is too loose to catch.
+  if (capabilities("profmem")) {
+    expect_lt(mirrored$largest, 1.5 * direct$largest)
+  }
+})
+
 # ---- Input checks ----
+
+test_that("ee_clogit refuses a theta that does not match the columns of X", {
+  X <- base::matrix(c(0.5, -1, 2, 0.3), ncol = 1)
+  y <- c(0, 1, 1, 0)
+  strata <- c(1, 1, 2, 2)
+  expect_error(
+    ee_clogit(c(0, 0), X = X, y = y, strata = strata),
+    "Got 2 parameters, expected 1"
+  )
+  expect_error(
+    ee_clogit(numeric(0), X = X, y = y, strata = strata),
+    "Got 0 parameters, expected 1"
+  )
+})
 
 test_that("ee_clogit refuses an outcome that is not zero or one", {
   X <- base::matrix(c(0.5, -1, 2, 0.3), ncol = 1)
