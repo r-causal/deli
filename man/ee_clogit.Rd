@@ -60,7 +60,9 @@ the recursion needs storage proportional to
 \eqn{\sqrt{n_j} \min(T_j, n_j - T_j)} beyond a few vectors of length
 \eqn{n_j}, so strata of thousands of units are practical. The probabilities
 remain finite when the linear predictors of a stratum differ by hundreds on
-the log-odds scale.
+the log-odds scale. In a stratum with both events and non-events, a linear
+predictor that is not finite gives \code{NA} columns for all of the stratum's
+units.
 
 Case weights are not supported. The estimating equation comes from the
 unweighted conditional likelihood, and weighting the units would change it.

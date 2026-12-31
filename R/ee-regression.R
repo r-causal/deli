@@ -740,7 +740,9 @@ ee_mlogit <- function(theta, X, y, weights = NULL, offset = NULL) {
 #' \eqn{\sqrt{n_j} \min(T_j, n_j - T_j)} beyond a few vectors of length
 #' \eqn{n_j}, so strata of thousands of units are practical. The probabilities
 #' remain finite when the linear predictors of a stratum differ by hundreds on
-#' the log-odds scale.
+#' the log-odds scale. In a stratum with both events and non-events, a linear
+#' predictor that is not finite gives `NA` columns for all of the stratum's
+#' units.
 #'
 #' Case weights are not supported. The estimating equation comes from the
 #' unweighted conditional likelihood, and weighting the units would change it.
@@ -804,6 +806,15 @@ ee_clogit <- function(theta, X, y, strata, offset = NULL) {
   if (!is.null(offset)) {
     check_data_length(offset, n, "offset")
   }
+  if (length(theta) != ncol(X)) {
+    cli::cli_abort(
+      c(
+        "Parameter length mismatch.",
+        "x" = "Got {length(theta)} parameters, expected {ncol(X)}.",
+        "i" = "{.arg theta} takes one parameter for each column of {.arg X}."
+      )
+    )
+  }
 
   eta <- pt_as_vector(X %*% theta)
   if (!is.null(offset)) {
@@ -845,7 +856,9 @@ clogit_probabilities <- function(eta, y, strata) {
   pi <- y
   d_pi <- numeric(n)
 
-  for (ix in split(seq_len(n), strata)) {
+  # Group on exact values, as aggregate_efuncs() does. split() on the labels
+  # themselves would merge numbers that agree to 15 significant digits.
+  for (ix in split(seq_len(n), match(strata, unique(strata)))) {
     events <- sum(y[ix])
     if (events == 0 || events == length(ix)) {
       next
@@ -883,12 +896,14 @@ clogit_probabilities <- function(eta, y, strata) {
 #' so that the \eqn{p_i} sum to T. Then P(S = T) is near its largest value,
 #' and the probabilities the recursion works with stay far from underflow.
 #'
-#' The shift is bracketed from the stratum's own linear predictors. At
-#' `qlogis(T / n) - max(eta)` every \eqn{p_i} is at most T / n, so their sum is
-#' at most T, and at `qlogis(T / n) - min(eta)` it is at least T. The shift is
-#' found on plain numbers and not differentiated: \eqn{\pi_i} does not depend
-#' on it, so the derivative taken with the shift held fixed is the derivative
-#' of \eqn{\pi_i}.
+#' The largest linear predictor is subtracted from all of them first, which
+#' leaves \eqn{\pi_i} unchanged and means that only their differences matter,
+#' however large they are. The shift is then bracketed from the stratum's own
+#' linear predictors. At `qlogis(T / n) - max(eta)` every \eqn{p_i} is at most
+#' T / n, so their sum is at most T, and at `qlogis(T / n) - min(eta)` it is at
+#' least T. The shift is found on plain numbers and not differentiated:
+#' \eqn{\pi_i} does not depend on it, so the derivative taken with the shift
+#' held fixed is the derivative of \eqn{\pi_i}.
 #'
 #' The distribution of the partial sums of the first k units comes from the
 #' recursion \eqn{F_k(t) = F_{k-1}(t)(1 - p_k) + F_{k-1}(t - 1) p_k}, and that
@@ -925,6 +940,10 @@ clogit_stratum <- function(eta, events, d_eta = NULL) {
     ))
   }
 
+  # A difference too large for a double overflows to -Inf, which would make the
+  # upper end of the bracket infinite, so it is held at the most negative finite
+  # number.
+  eta <- pmax(eta - max(eta), -.Machine$double.xmax)
   bracket <- stats::qlogis(events / n) - c(max(eta), min(eta))
   if (bracket[2] - bracket[1] < 1e-12) {
     shift <- bracket[1]
