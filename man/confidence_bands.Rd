@@ -17,8 +17,8 @@ confidence_bands(
 )
 }
 \arguments{
-\item{object}{A fitted \code{MEstimator} object, or a numeric vector of
-parameter estimates.}
+\item{object}{A fitted \code{MEstimator} or \code{GMMEstimator} object, or a numeric
+vector of parameter estimates.}
 
 \item{alpha}{Numeric significance level, between 0 and 1. Default \code{0.05}.}
 
@@ -27,13 +27,15 @@ parameter estimates.}
 
 \item{n_draws}{Integer number of MVN draws for the sup-t method.
 Default \code{1e5}. The critical value is a Monte Carlo estimate of a fixed
-sup-t quantile, and at \code{1e5} draws the band half-width varies by roughly
-0.2\% across independent draws, which is negligible relative to the band
-width. Python's estimator method defaults to \code{1e6}; both defaults target
-the same quantity and agree to within Monte Carlo error, so \code{deli} keeps
-the smaller default for faster computation. Set \code{n_draws = 1e6} to match
-Python's estimator default. Note that seeded band values are not
-reproducible across the two languages because the MVN samplers differ.}
+sup-t quantile. For one parameter with \code{alpha = 0.05} and \code{1e5} draws, its
+relative Monte Carlo standard error is about 0.3\% with the normal
+reference. With a t reference on few degrees of freedom it is larger,
+because the tail of the t is heavy: about 1.4\% on 1 degree of freedom.
+Python's estimator method uses \code{1e6} draws by default. With the normal
+reference, both packages estimate the same quantile, and \code{deli} uses fewer
+draws for speed. Set \code{n_draws = 1e6} to match Python's default. The same
+seed gives different draws in R and Python because the multivariate normal
+samplers differ.}
 
 \item{seed}{Integer seed for reproducibility. Default \code{NULL}.}
 
@@ -43,9 +45,10 @@ Default \code{NULL} (all parameters).}
 \item{covariance}{Numeric covariance matrix (only when \code{object} is numeric).}
 
 \item{df}{Degrees of freedom of the t reference distribution, or \code{NULL}
-(default) for the normal (only when \code{object} is numeric). A fitted
-estimator supplies its own, so a \code{df} other than \code{NULL} passed with one
-raises an error carrying the class \code{deli_confidence_bands_df}.}
+(default) for the normal (only when \code{object} is numeric). \code{Inf} also gives
+the normal. A fitted estimator supplies its own, so a \code{df} other than
+\code{NULL} passed with one raises an error carrying the class
+\code{deli_confidence_bands_df}.}
 
 \item{...}{Not used. Must be empty, so a name that is not one of the
 documented arguments is an error rather than silently ignored.}

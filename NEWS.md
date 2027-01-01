@@ -12,30 +12,33 @@
   CR1 allows more parameters than clusters, as with cluster fixed effects; it
   requires at least two clusters and more units than parameters.
   `finite_correction` gains `"CR1"` and `"none"`; `"none"` restores the
-  uncorrected cluster sandwich that Python delicatessen reports. Unclustered
-  fits are unchanged, and `"HC1"` keeps its meaning.
+  uncorrected cluster sandwich that Python delicatessen reports. The default
+  correction for unclustered fits is still none, and `"HC1"` keeps its meaning.
 
-* Under CR1, `df.residual()` reports G - 1, the degrees of freedom used for
-  intervals and P-values. It previously reported G - p, which is zero or
-  negative when there are at least as many parameters as clusters, as with
-  cluster fixed effects. Under HC1 and with no correction, it reports the
-  number of observations less the number of parameters as before, counting
-  each cluster as one observation.
+* For a fit clustered with `aggregate_efuncs()`, `df.residual()` previously
+  reported G - p, which is zero or negative when there are at least as many
+  parameters as clusters, as with cluster fixed effects. Under the CR1 default,
+  it now reports G - 1, the degrees of freedom used for intervals and
+  P-values. Under HC1 and with no correction, it reports the number of
+  observations less the number of parameters as before, counting each cluster
+  as one observation.
 
 * For a fit with a finite-sample correction, `confidence_bands()` now uses
   the t reference distribution that `confint()` uses, on the degrees of
   freedom `df.residual()` reports: a multivariate t for sup-t bands and the t
   quantile for Bonferroni bands. Previously the bands used the normal, so
-  with few clusters under CR1 they could be narrower than the pointwise
-  intervals. Fits without a correction give the same bands as before, draw
+  under HC1 they could be narrower than the pointwise intervals when there
+  were few degrees of freedom. Fits without a correction give the same bands as before, draw
   for draw under the same seed.
 
 * `compute_sandwich(finite_correction = "HC1")` now counts parameters
   rather than estimating equations in the factor n / (n - p), as
-  `gmm_estimate()` already did. This changes the HC1 output for an
-  over-identified stack: its correction factor is now smaller, and the result
-  agrees with the variance the GMM fit reports. Stacks with one equation per parameter give
-  the same results as before.
+  `gmm_estimate()` already did. Here n is the number of observations after any
+  aggregation. This changes the HC1 output for an
+  over-identified stack: its correction factor is now smaller, and
+  `compute_sandwich(...) / n`, evaluated at the fitted coefficients, agrees
+  with the variance the GMM fit reports. Stacks with one equation per parameter
+  give the same results as before.
 
 ## New features
 

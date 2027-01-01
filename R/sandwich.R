@@ -1282,28 +1282,31 @@ compute_sandwich <- function(
 #' as wide as the pointwise intervals, up to the Monte Carlo error of the sup-t
 #' critical value.
 #'
-#' @param object A fitted `MEstimator` object, or a numeric vector of
-#'   parameter estimates.
+#' @param object A fitted `MEstimator` or `GMMEstimator` object, or a numeric
+#'   vector of parameter estimates.
 #' @param alpha Numeric significance level, between 0 and 1. Default `0.05`.
 #' @param method Character string. `"supt"` (default) for supremum-t or
 #'   `"bonferroni"` for Bonferroni correction.
 #' @param n_draws Integer number of MVN draws for the sup-t method.
 #'   Default `1e5`. The critical value is a Monte Carlo estimate of a fixed
-#'   sup-t quantile, and at `1e5` draws the band half-width varies by roughly
-#'   0.2% across independent draws, which is negligible relative to the band
-#'   width. Python's estimator method defaults to `1e6`; both defaults target
-#'   the same quantity and agree to within Monte Carlo error, so `deli` keeps
-#'   the smaller default for faster computation. Set `n_draws = 1e6` to match
-#'   Python's estimator default. Note that seeded band values are not
-#'   reproducible across the two languages because the MVN samplers differ.
+#'   sup-t quantile. For one parameter with `alpha = 0.05` and `1e5` draws, its
+#'   relative Monte Carlo standard error is about 0.3% with the normal
+#'   reference. With a t reference on few degrees of freedom it is larger,
+#'   because the tail of the t is heavy: about 1.4% on 1 degree of freedom.
+#'   Python's estimator method uses `1e6` draws by default. With the normal
+#'   reference, both packages estimate the same quantile, and `deli` uses fewer
+#'   draws for speed. Set `n_draws = 1e6` to match Python's default. The same
+#'   seed gives different draws in R and Python because the multivariate normal
+#'   samplers differ.
 #' @param seed Integer seed for reproducibility. Default `NULL`.
 #' @param subset Integer vector of parameter indices to compute bands for.
 #'   Default `NULL` (all parameters).
 #' @param covariance Numeric covariance matrix (only when `object` is numeric).
 #' @param df Degrees of freedom of the t reference distribution, or `NULL`
-#'   (default) for the normal (only when `object` is numeric). A fitted
-#'   estimator supplies its own, so a `df` other than `NULL` passed with one
-#'   raises an error carrying the class `deli_confidence_bands_df`.
+#'   (default) for the normal (only when `object` is numeric). `Inf` also gives
+#'   the normal. A fitted estimator supplies its own, so a `df` other than
+#'   `NULL` passed with one raises an error carrying the class
+#'   `deli_confidence_bands_df`.
 #' @param ... Not used. Must be empty, so a name that is not one of the
 #'   documented arguments is an error rather than silently ignored.
 #'
@@ -1440,7 +1443,8 @@ method(confidence_bands, class_numeric) <- function(
 #' @param df Degrees of freedom of the t reference distribution, or `NULL`
 #'   (default) for the normal. With `df`, the sup-t critical value is a
 #'   quantile of the largest absolute coordinate of a multivariate t with this
-#'   many degrees of freedom, and the Bonferroni one a quantile of the t. To
+#'   many degrees of freedom, and the Bonferroni one a quantile of the t.
+#'   `Inf` gives the normal, as `NULL` does. To
 #'   match the bands [confidence_bands()] gives a fitted estimator `m` with a
 #'   finite-sample correction, pass `df = df.residual(m)`.
 #'
