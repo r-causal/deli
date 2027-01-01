@@ -1,15 +1,6 @@
-# deli (development version)
+# deli 0.2.0
 
-## New features
-
-* New `ee_clogit()` fits conditional logistic regression for matched or
-  stratified data. It returns one column per unit. Summed within each stratum
-  with `aggregate_efuncs(..., group = strata)`, the columns give the score of
-  the exact conditional likelihood that `survival::clogit(method = "exact")`
-  maximizes. The conditional probabilities are computed exactly, and strata of
-  thousands of units, or with linear predictors that differ widely, can be
-  fitted. Strata with no events or only events give columns of zeros. You can
-  use any derivative method, including `deriv_method = "exact"`.
+## Breaking changes
 
 * When estimating functions are aggregated with `aggregate_efuncs()`, deli now
   applies the CR1 small-sample correction by default. CR1 multiplies the meat
@@ -23,15 +14,39 @@
   `finite_correction` gains `"CR1"` and `"none"`; `"none"` restores the
   uncorrected cluster sandwich that Python delicatessen reports. Unclustered
   fits are unchanged, and `"HC1"` keeps its meaning.
-  `print()` and `summary()` now report the correction a fit applied, and the
-  `finite_correction` column of `glance()` reports it as `"HC1"` or `"CR1"`,
-  in uppercase whatever case it was requested in, or `NA` for none. Under CR1,
-  `df.residual()` now reports G - 1, the degrees of freedom used for intervals
-  and P-values. It previously reported G - p, which is zero or negative when
-  there are at least as many parameters as clusters, as with cluster fixed
-  effects. Under HC1 and with no correction, it reports the number of
-  observations less the number of parameters as before, counting each cluster
-  as one observation.
+
+* Under CR1, `df.residual()` reports G - 1, the degrees of freedom used for
+  intervals and P-values. It previously reported G - p, which is zero or
+  negative when there are at least as many parameters as clusters, as with
+  cluster fixed effects. Under HC1 and with no correction, it reports the
+  number of observations less the number of parameters as before, counting
+  each cluster as one observation.
+
+* For a fit with a finite-sample correction, `confidence_bands()` now uses
+  the t reference distribution that `confint()` uses, on the degrees of
+  freedom `df.residual()` reports: a multivariate t for sup-t bands and the t
+  quantile for Bonferroni bands. The bands used to refer to the normal, so
+  with few clusters under CR1 they could be narrower than the pointwise
+  intervals. Fits without a correction give the same bands as before, draw
+  for draw under the same seed.
+
+* `compute_sandwich(finite_correction = "HC1")` now counts parameters
+  rather than estimating equations in the factor n / (n - p), as
+  `gmm_estimate()` already did. This changes the HC1 output for an
+  over-identified stack, which is now smaller than before and agrees with the
+  variance the GMM fit reports. Stacks with one equation per parameter give
+  the same results as before.
+
+## New features
+
+* New `ee_clogit()` fits conditional logistic regression for matched or
+  stratified data. It returns one column per unit. Summed within each stratum
+  with `aggregate_efuncs(..., group = strata)`, the columns give the score of
+  the exact conditional likelihood that `survival::clogit(method = "exact")`
+  maximizes. The conditional probabilities are computed exactly, and strata of
+  thousands of units, or with linear predictors that differ widely, can be
+  fitted. Strata with no events or only events give columns of zeros. You can
+  use any derivative method, including `deriv_method = "exact"`.
 
 * `ee_plogit()` takes person-period and counting-process data. Each row is
   the interval from the new `entry` argument to `time`, so covariates,
@@ -39,8 +54,10 @@
   later than the start of follow-up for left truncation. With the new `id`
   argument, the estimating functions are summed by person, as
   `aggregate_efuncs()` would sum them, so each person is one cluster in the
-  sandwich variance. Calls that use none of the new arguments give the same
-  results as before.
+  sandwich variance. Each person is also one unit, as with one row per
+  person, so a fit with `id` applies no finite-sample correction by default,
+  where the same sums formed with `aggregate_efuncs()` take CR1. Calls that
+  use none of the new arguments give the same results as before.
 
 * `ee_plogit()` gains `exit_before`, which orders an event before a
   censoring in the same period. A row marked by it is not at risk at its own
@@ -54,26 +71,18 @@
   grid, as `weights` already did. `predict()` with `times` now works for a
   pooled logistic fit with an offset.
 
+* `confidence_bands()` for a numeric vector, `compute_confidence_bands()`,
+  `regression_predictions()`, `survival_predictions()`, and
+  `aft_predictions_function()` gain `df`, which selects the t reference for
+  their bands or intervals. Pass `df = df.residual(m)` to match the intervals
+  of a fit `m` with a finite-sample correction. The default, `NULL`, keeps the
+  normal.
+
+* `print()` and `summary()` report the correction a fit applied, and the
+  `finite_correction` column of `glance()` reports it as `"HC1"` or `"CR1"`,
+  in uppercase whatever case it was requested in, or `NA` for none.
+
 ## Bug fixes
-
-* For a fit with a finite-sample correction, `confidence_bands()` now uses
-  the t reference distribution that `confint()` uses, on the degrees of
-  freedom `df.residual()` reports: a multivariate t for sup-t bands and the t
-  quantile for Bonferroni bands. The bands used to refer to the normal, so
-  with few clusters under CR1 they could be narrower than the pointwise
-  intervals. Fits without a correction give the same bands as before, draw
-  for draw under the same seed. `confidence_bands()` for a numeric vector,
-  `compute_confidence_bands()`, `regression_predictions()`,
-  `survival_predictions()`, and `aft_predictions_function()` gain `df`, which
-  selects the t reference for their bands or intervals; the default, `NULL`,
-  keeps the normal.
-
-* `compute_sandwich(finite_correction = "HC1")` now counts parameters
-  rather than estimating equations in the factor n / (n - p), as
-  `gmm_estimate()` already did. This changes the HC1 output for an
-  over-identified stack, which is now smaller than before and agrees with the
-  variance the GMM fit reports. Stacks with one equation per parameter give
-  the same results as before.
 
 * With `S` supplied, `ee_plogit()` and `plogit_predict()` refuse an event at
   a time that is not a whole number of at least 1. No unit-time interval
