@@ -128,7 +128,8 @@ with \code{aggregate_efuncs(ee_plogit(...), id)} to rounding.
 
 The two differ in the finite-sample correction a fit applies by default.
 Summed by \code{id}, the columns are people, as they are with one row per person,
-so a fit applies no correction unless \code{finite_correction} asks for one.
+so a fit applies no correction unless you request one with
+\code{finite_correction}.
 \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} marks its return as clustered, so a fit to it applies the
 CR1 correction by default; pass \code{finite_correction = "none"} to that fit for
 the variance of the fit with \code{id}.

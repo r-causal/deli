@@ -1273,9 +1273,10 @@ compute_sandwich <- function(
 #' [`df.residual()`][deli-generics] reports: \eqn{n - p} under HC1 and
 #' \eqn{G - 1} under CR1, where G is the number of clusters. Its sup-t
 #' critical value is then a quantile of the largest absolute coordinate of a
-#' multivariate t, and its Bonferroni critical value a quantile of the t. A fit
-#' without a correction refers to the multivariate normal and the standard
-#' normal, as `confint()` does. Either way, the simultaneous bands are at least
+#' multivariate t, and its Bonferroni critical value a quantile of the t.
+#' Without a correction, the sup-t critical value comes from the multivariate
+#' normal, and the Bonferroni one from the standard normal, which is also what
+#' `confint()` uses. Either way, the simultaneous bands are at least
 #' as wide as the pointwise intervals, up to the Monte Carlo error of the sup-t
 #' critical value.
 #'
@@ -1299,8 +1300,8 @@ compute_sandwich <- function(
 #' @param covariance Numeric covariance matrix (only when `object` is numeric).
 #' @param df Degrees of freedom of the t reference distribution, or `NULL`
 #'   (default) for the normal (only when `object` is numeric). A fitted
-#'   estimator supplies its own, so passing `df` with one raises an error
-#'   carrying the class `deli_confidence_bands_df`.
+#'   estimator supplies its own, so a `df` other than `NULL` passed with one
+#'   raises an error carrying the class `deli_confidence_bands_df`.
 #' @param ... Not used. Must be empty, so a name that is not one of the
 #'   documented arguments is an error rather than silently ignored.
 #'
@@ -1513,8 +1514,8 @@ compute_confidence_bands <- function(
     }
     # A multivariate t draw is a multivariate normal draw divided by the square
     # root of an independent chi-squared draw over its degrees of freedom. The
-    # chi-squared draws follow the normal ones, so a fit without degrees of
-    # freedom consumes the random numbers it always did.
+    # chi-squared draws follow the normal ones, so without `df` the bands use
+    # the same random numbers as before.
     if (!is.null(df)) {
       draws <- draws / sqrt(stats::rchisq(n_draws, df = df) / df)
     }

@@ -2,9 +2,10 @@
 
 This is an update of deli 0.1.0, the version on CRAN. In this version:
 
-* Clustered fits take the CR1 small-sample correction by default, the
-  correction used by `sandwich::vcovCL(type = "HC1")` and by Stata, with
-  t-based intervals on G - 1 degrees of freedom.
+* Fits clustered with `aggregate_efuncs()` take the CR1 small-sample
+  correction by default, the correction used by
+  `sandwich::vcovCL(type = "HC1")` and by Stata, with t-based intervals on
+  G - 1 degrees of freedom.
 * `ee_clogit()` is a new estimating equation for conditional logistic
   regression, and `ee_plogit()` accepts person-period and counting-process
   data.

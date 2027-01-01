@@ -44,8 +44,8 @@ Default \code{NULL} (all parameters).}
 
 \item{df}{Degrees of freedom of the t reference distribution, or \code{NULL}
 (default) for the normal (only when \code{object} is numeric). A fitted
-estimator supplies its own, so passing \code{df} with one raises an error
-carrying the class \code{deli_confidence_bands_df}.}
+estimator supplies its own, so a \code{df} other than \code{NULL} passed with one
+raises an error carrying the class \code{deli_confidence_bands_df}.}
 
 \item{...}{Not used. Must be empty, so a name that is not one of the
 documented arguments is an error rather than silently ignored.}
@@ -70,9 +70,10 @@ correction refers to the t-distribution on the degrees of freedom that
 \code{\link[=deli-generics]{df.residual()}} reports: \eqn{n - p} under HC1 and
 \eqn{G - 1} under CR1, where G is the number of clusters. Its sup-t
 critical value is then a quantile of the largest absolute coordinate of a
-multivariate t, and its Bonferroni critical value a quantile of the t. A fit
-without a correction refers to the multivariate normal and the standard
-normal, as \code{confint()} does. Either way, the simultaneous bands are at least
+multivariate t, and its Bonferroni critical value a quantile of the t.
+Without a correction, the sup-t critical value comes from the multivariate
+normal, and the Bonferroni one from the standard normal, which is also what
+\code{confint()} uses. Either way, the simultaneous bands are at least
 as wide as the pointwise intervals, up to the Monte Carlo error of the sup-t
 critical value.
 }

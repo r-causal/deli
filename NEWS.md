@@ -25,7 +25,7 @@
 * For a fit with a finite-sample correction, `confidence_bands()` now uses
   the t reference distribution that `confint()` uses, on the degrees of
   freedom `df.residual()` reports: a multivariate t for sup-t bands and the t
-  quantile for Bonferroni bands. The bands used to refer to the normal, so
+  quantile for Bonferroni bands. Previously the bands used the normal, so
   with few clusters under CR1 they could be narrower than the pointwise
   intervals. Fits without a correction give the same bands as before, draw
   for draw under the same seed.
@@ -33,14 +33,14 @@
 * `compute_sandwich(finite_correction = "HC1")` now counts parameters
   rather than estimating equations in the factor n / (n - p), as
   `gmm_estimate()` already did. This changes the HC1 output for an
-  over-identified stack, which is now smaller than before and agrees with the
-  variance the GMM fit reports. Stacks with one equation per parameter give
+  over-identified stack: its correction factor is now smaller, and the result
+  agrees with the variance the GMM fit reports. Stacks with one equation per parameter give
   the same results as before.
 
 ## New features
 
-* New `ee_clogit()` fits conditional logistic regression for matched or
-  stratified data. It returns one column per unit. Summed within each stratum
+* New `ee_clogit()` is the estimating equation for conditional logistic
+  regression of matched or stratified data. It returns one column per unit. Summed within each stratum
   with `aggregate_efuncs(..., group = strata)`, the columns give the score of
   the exact conditional likelihood that `survival::clogit(method = "exact")`
   maximizes. The conditional probabilities are computed exactly, and strata of
@@ -56,7 +56,7 @@
   `aggregate_efuncs()` would sum them, so each person is one cluster in the
   sandwich variance. Each person is also one unit, as with one row per
   person, so a fit with `id` applies no finite-sample correction by default,
-  where the same sums formed with `aggregate_efuncs()` take CR1. Calls that
+  whereas a fit to the same sums formed with `aggregate_efuncs()` applies CR1. Calls that
   use none of the new arguments give the same results as before.
 
 * `ee_plogit()` gains `exit_before`, which orders an event before a
@@ -75,8 +75,8 @@
   `regression_predictions()`, `survival_predictions()`, and
   `aft_predictions_function()` gain `df`, which selects the t reference for
   their bands or intervals. Pass `df = df.residual(m)` to match the intervals
-  of a fit `m` with a finite-sample correction. The default, `NULL`, keeps the
-  normal.
+  of a fit `m` with a finite-sample correction. The default, `NULL`, selects
+  the normal, as before.
 
 * `print()` and `summary()` report the correction a fit applied, and the
   `finite_correction` column of `glance()` reports it as `"HC1"` or `"CR1"`,
