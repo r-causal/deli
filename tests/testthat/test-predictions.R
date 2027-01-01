@@ -1807,3 +1807,73 @@ test_that("plogit_predict times_to_predict works with one event time", {
   h <- inverse_logit(x * theta[1] + theta[2])
   expect_equal(as.numeric(result[2, ]), 1 - h, tolerance = 1e-10)
 })
+
+# The t reference for a fit with degrees of freedom ----------------------------
+
+test_that("wald_band() uses the t quantile when it is given a df", {
+  estimate <- c(1, 2)
+  se <- c(0.5, 1)
+  t_band <- wald_band(estimate, se, 0.05, df = 3)
+  expect_equal(t_band$lower, estimate - stats::qt(0.975, df = 3) * se)
+  expect_equal(t_band$upper, estimate + stats::qt(0.975, df = 3) * se)
+
+  z_band <- wald_band(estimate, se, 0.05)
+  expect_identical(
+    z_band,
+    list(
+      lower = estimate - stats::qnorm(0.975) * se,
+      upper = estimate + stats::qnorm(0.975) * se
+    )
+  )
+  expect_identical(wald_band(estimate, se, 0.05, df = NULL), z_band)
+})
+
+test_that("the prediction helpers pass df to their intervals", {
+  half_width_ratio <- function(with_df, without_df) {
+    unname((with_df$upper - with_df$lower) /
+      (without_df$upper - without_df$lower))
+  }
+  expected_ratio <- stats::qt(0.975, df = 3) / stats::qnorm(0.975)
+
+  X <- cbind(1, c(-1, 0, 1))
+  theta <- c(1, 0.5)
+  covariance <- matrix(c(0.04, 0.01, 0.01, 0.09), nrow = 2)
+  expect_equal(
+    half_width_ratio(
+      regression_predictions(X, theta, covariance, df = 3),
+      regression_predictions(X, theta, covariance)
+    ),
+    rep(expected_ratio, 3),
+    tolerance = 1e-10
+  )
+
+  surv_theta <- c(0.2, 1.3)
+  surv_cov <- diag(c(0.001, 0.01))
+  expect_equal(
+    half_width_ratio(
+      survival_predictions(c(1, 2), surv_theta, surv_cov, "weibull", df = 3),
+      survival_predictions(c(1, 2), surv_theta, surv_cov, "weibull")
+    ),
+    rep(expected_ratio, 2),
+    tolerance = 1e-10
+  )
+
+  aft_theta <- c(1, 0.5, 0)
+  aft_cov <- diag(c(0.01, 0.01, 0.005))
+  aft_X <- matrix(c(1, 1), nrow = 1)
+  expect_equal(
+    half_width_ratio(
+      aft_predictions_function(
+        aft_X,
+        c(1, 2),
+        aft_theta,
+        aft_cov,
+        "weibull",
+        df = 3
+      ),
+      aft_predictions_function(aft_X, c(1, 2), aft_theta, aft_cov, "weibull")
+    ),
+    rep(expected_ratio, 2),
+    tolerance = 1e-10
+  )
+})

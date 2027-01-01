@@ -363,3 +363,123 @@ test_that("compute_confidence_bands() leaves an unnamed theta unlabeled", {
   cb <- compute_confidence_bands(c(1, 2), diag(2), method = "bonferroni")
   expect_null(rownames(cb))
 })
+
+# The reference distribution of a fit with degrees of freedom -----------------
+
+# A CR1 fit with four clusters, so its reference is the t-distribution on three
+# degrees of freedom, where the t and normal quantiles are far apart.
+few_cluster_fit <- function(...) {
+  set.seed(20270101)
+  cl <- rep(1:4, each = 10)
+  n <- length(cl)
+  x <- stats::rnorm(n)
+  y <- 1 + 0.5 * x + stats::rnorm(4)[cl] + stats::rnorm(n)
+  X <- cbind(1, x)
+  psi <- function(theta) {
+    aggregate_efuncs(
+      ee_regression(theta, X = X, y = y, model = "linear"),
+      group = cl
+    )
+  }
+  m_estimate(
+    stacked_equations = psi,
+    init = c(0, 0),
+    deriv_method = "exact",
+    ...
+  )
+}
+
+band_critical_value <- function(band, fit) {
+  unname((band[, "upper"] - coef(fit)) / sqrt(diag(vcov(fit))))
+}
+
+test_that("sup-t bands of a CR1 fit are at least as wide as confint()", {
+  skip_if_not_installed("MASS")
+  fit <- few_cluster_fit()
+  expect_equal(df.residual(fit), 3)
+
+  cb <- confidence_bands(fit, seed = 1)
+  cv <- band_critical_value(cb, fit)
+  expect_equal(cv[1], cv[2], tolerance = 1e-10)
+  expect_gte(cv[1], stats::qt(0.975, df = 3))
+
+  ci <- confint(fit)
+  expect_true(all(
+    cb[, "upper"] - cb[, "lower"] >= ci[, 2] - ci[, 1] - 1e-10
+  ))
+})
+
+test_that("Bonferroni bands of a CR1 fit use the t quantile on its df", {
+  fit <- few_cluster_fit()
+  cb <- confidence_bands(fit, method = "bonferroni")
+  expect_equal(
+    band_critical_value(cb, fit),
+    rep(stats::qt(1 - 0.05 / 4, df = 3), 2),
+    tolerance = 1e-10
+  )
+})
+
+test_that("bands of a fit with no degrees of freedom keep the normal result", {
+  skip_if_not_installed("MASS")
+  fit <- few_cluster_fit(finite_correction = "none")
+  expect_null(fit@applied_correction)
+
+  cb <- confidence_bands(fit, seed = 1)
+  se <- sqrt(diag(vcov(fit)))
+  set.seed(1)
+  draws <- MASS::mvrnorm(n = 100000L, mu = c(0, 0), Sigma = vcov(fit))
+  cv <- stats::quantile(
+    apply(abs(sweep(draws, 2, se, `/`)), 1, max),
+    probs = 0.95,
+    names = FALSE
+  )
+  expect_equal(band_critical_value(cb, fit), rep(cv, 2), tolerance = 1e-10)
+  expect_identical(
+    cb,
+    compute_confidence_bands(coef(fit), vcov(fit), seed = 1)
+  )
+
+  bonferroni <- confidence_bands(fit, method = "bonferroni")
+  expect_equal(
+    band_critical_value(bonferroni, fit),
+    rep(stats::qnorm(1 - 0.05 / 4), 2),
+    tolerance = 1e-10
+  )
+})
+
+test_that("numeric bands take degrees of freedom from df", {
+  skip_if_not_installed("MASS")
+  theta <- c(1, 2)
+  covariance <- matrix(c(0.1, 0.03, 0.03, 0.2), nrow = 2)
+  se <- sqrt(diag(covariance))
+
+  bonferroni <- confidence_bands(
+    theta,
+    covariance = covariance,
+    method = "bonferroni",
+    df = 3
+  )
+  expect_equal(
+    unname((bonferroni[, "upper"] - theta) / se),
+    rep(stats::qt(1 - 0.05 / 4, df = 3), 2),
+    tolerance = 1e-10
+  )
+
+  supt <- compute_confidence_bands(theta, covariance, seed = 1, df = 3)
+  expect_gte(
+    unname((supt[1, "upper"] - theta[1]) / se[1]),
+    stats::qt(0.975, df = 3)
+  )
+  expect_identical(
+    compute_confidence_bands(theta, covariance, seed = 1, df = NULL),
+    compute_confidence_bands(theta, covariance, seed = 1)
+  )
+})
+
+test_that("the bands of a fitted estimator refuse a df of their own", {
+  fit <- few_cluster_fit()
+  expect_error(
+    confidence_bands(fit, method = "bonferroni", df = 10),
+    class = "deli_confidence_bands_df"
+  )
+})
