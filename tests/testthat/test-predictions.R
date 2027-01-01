@@ -1830,8 +1830,10 @@ test_that("wald_band() uses the t quantile when it is given a df", {
 
 test_that("the prediction helpers pass df to their intervals", {
   half_width_ratio <- function(with_df, without_df) {
-    unname((with_df$upper - with_df$lower) /
-      (without_df$upper - without_df$lower))
+    unname(
+      (with_df$upper - with_df$lower) /
+        (without_df$upper - without_df$lower)
+    )
   }
   expected_ratio <- stats::qt(0.975, df = 3) / stats::qnorm(0.975)
 
