@@ -588,7 +588,9 @@ resolve_finite_correction <- function(finite_correction, evald) {
   if (is.null(finite_correction)) {
     correction <- if (is.null(n_units)) NULL else "CR1"
   } else {
-    correction <- toupper(finite_correction)
+    # `[[` drops a name, which would otherwise stay on the applied correction
+    # and fail every identical() comparison against it.
+    correction <- toupper(finite_correction[[1L]])
     if (identical(correction, "NONE")) {
       correction <- NULL
     }
@@ -1516,7 +1518,8 @@ compute_confidence_bands <- function(
     # root of an independent chi-squared draw over its degrees of freedom. The
     # chi-squared draws follow the normal ones, so without `df` the bands use
     # the same random numbers as before.
-    if (!is.null(df)) {
+    # Infinite `df` is the normal, and rchisq() returns NaN there.
+    if (!is.null(df) && is.finite(df)) {
       draws <- draws / sqrt(stats::rchisq(n_draws, df = df) / df)
     }
     # Scale by SE and take absolute value
