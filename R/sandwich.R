@@ -1032,11 +1032,12 @@ check_summed_agreement <- function(
 #'   (default) applies CR1 to estimating functions aggregated by
 #'   [aggregate_efuncs()] and no correction otherwise. `"none"` applies no
 #'   correction. `"HC1"` rescales the meat by \eqn{n / (n - p)}, where n is the
-#'   number of columns of the estimating functions and p the number of
-#'   parameters. `"CR1"` rescales it by
+#'   number of columns of the estimating functions. `"CR1"` rescales it by
 #'   \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
-#'   clusters, N is the number of units before aggregation, and p is the length
-#'   of `theta`.
+#'   clusters and N is the number of units before aggregation. Under both, p is
+#'   the length of `theta`, which for an over-identified stack is less than the
+#'   number of estimating equations, so the result agrees with the variance
+#'   [gmm_estimate()] reports under the same correction.
 #'
 #'   Aggregated estimating functions are identified by the `deli_n_units`
 #'   attribute that [aggregate_efuncs()] adds to the matrix. Separately
@@ -1187,12 +1188,10 @@ compute_sandwich <- function(
     resolved <- resolve_finite_correction(finite_correction, evald)
     if (is.null(dim(evald))) {
       n_obs <- length(evald)
-      n_params <- 1
       # Reshape to 1-by-n matrix so tcrossprod works correctly in compute_meat
       evald <- matrix(evald, nrow = 1)
     } else {
       n_obs <- ncol(evald)
-      n_params <- nrow(evald)
     }
 
     # A reduction of the estimating functions is judged against the evaluation
@@ -1244,18 +1243,12 @@ compute_sandwich <- function(
     # Step 2: Meat matrix
     meat <- compute_meat(evald)
     meat <- meat / n_obs
-    # CR1 counts the parameters, as the fits do, so the sandwich of an
-    # over-identified stack agrees with the variance its GMM fit reports. HC1
-    # keeps counting the equations, which is what it has always read here.
-    correction_p <- if (identical(resolved$correction, "CR1")) {
-      length(theta)
-    } else {
-      n_params
-    }
+    # Both corrections count the parameters, as the fits do, so the sandwich of
+    # an over-identified stack agrees with the variance its GMM fit reports.
     meat <- finite_sample_correction(
       meat,
       n_obs,
-      correction_p,
+      length(theta),
       resolved$correction,
       n_units = resolved$n_units %||% n_obs,
       call = call

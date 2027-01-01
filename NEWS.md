@@ -56,6 +56,13 @@
 
 ## Bug fixes
 
+* `compute_sandwich(finite_correction = "HC1")` now counts parameters
+  rather than estimating equations in the factor n / (n - p), as
+  `gmm_estimate()` already did. This changes the HC1 output for an
+  over-identified stack, which is now smaller than before and agrees with the
+  variance the GMM fit reports. Stacks with one equation per parameter give
+  the same results as before.
+
 * With `S` supplied, `ee_plogit()` and `plogit_predict()` refuse an event at
   a time that is not a whole number of at least 1. No unit-time interval
   holds such an event, and it used to be scored as a censoring, with no

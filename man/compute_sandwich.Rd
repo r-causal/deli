@@ -68,11 +68,12 @@ applied to the meat matrix, with the options of \code{\link[=m_estimate]{m_estim
 (default) applies CR1 to estimating functions aggregated by
 \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} and no correction otherwise. \code{"none"} applies no
 correction. \code{"HC1"} rescales the meat by \eqn{n / (n - p)}, where n is the
-number of columns of the estimating functions and p the number of
-parameters. \code{"CR1"} rescales it by
+number of columns of the estimating functions. \code{"CR1"} rescales it by
 \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
-clusters, N is the number of units before aggregation, and p is the length
-of \code{theta}.
+clusters and N is the number of units before aggregation. Under both, p is
+the length of \code{theta}, which for an over-identified stack is less than the
+number of estimating equations, so the result agrees with the variance
+\code{\link[=gmm_estimate]{gmm_estimate()}} reports under the same correction.
 
 Aggregated estimating functions are identified by the \code{deli_n_units}
 attribute that \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} adds to the matrix. Separately
