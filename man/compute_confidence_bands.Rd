@@ -10,7 +10,8 @@ compute_confidence_bands(
   alpha = 0.05,
   method = "supt",
   n_draws = 100000L,
-  seed = NULL
+  seed = NULL,
+  df = NULL
 )
 }
 \arguments{
@@ -27,6 +28,13 @@ compute_confidence_bands(
 default and how to match it.}
 
 \item{seed}{RNG seed. Default \code{NULL}.}
+
+\item{df}{Degrees of freedom of the t reference distribution, or \code{NULL}
+(default) for the normal. With \code{df}, the sup-t critical value is a
+quantile of the largest absolute coordinate of a multivariate t with this
+many degrees of freedom, and the Bonferroni one a quantile of the t. To
+match the bands \code{\link[=confidence_bands]{confidence_bands()}} gives a fitted estimator \code{m} with a
+finite-sample correction, pass \code{df = df.residual(m)}.}
 }
 \value{
 A p-by-2 matrix with columns \code{"lower"} and \code{"upper"}. Rows take

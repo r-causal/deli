@@ -1267,14 +1267,17 @@ compute_sandwich <- function(
 #' where \eqn{\hat{c}} is the adjusted critical value.
 #'
 #' The bands of a fitted estimator use its covariance matrix, including any
-#' finite-sample correction the fit applied, but the critical value always
-#' comes from a normal reference: the multivariate normal for sup-t and the
-#' standard normal for Bonferroni. For a corrected fit,
-#' [`confint()`][deli-generics] uses the t-distribution instead. Under CR1 it
-#' has \eqn{G - 1} degrees of freedom, where G is the number of clusters, so
-#' with few clusters the pointwise t critical value can exceed the simultaneous
-#' one, and the simultaneous bands can be narrower than the pointwise
-#' intervals.
+#' finite-sample correction the fit applied, and the same reference
+#' distribution as [`confint()`][deli-generics]. A fit with a finite-sample
+#' correction refers to the t-distribution on the degrees of freedom that
+#' [`df.residual()`][deli-generics] reports: \eqn{n - p} under HC1 and
+#' \eqn{G - 1} under CR1, where G is the number of clusters. Its sup-t
+#' critical value is then a quantile of the largest absolute coordinate of a
+#' multivariate t, and its Bonferroni critical value a quantile of the t. A fit
+#' without a correction refers to the multivariate normal and the standard
+#' normal, as `confint()` does. Either way, the simultaneous bands are at least
+#' as wide as the pointwise intervals, up to the Monte Carlo error of the sup-t
+#' critical value.
 #'
 #' @param object A fitted `MEstimator` object, or a numeric vector of
 #'   parameter estimates.
@@ -1294,6 +1297,10 @@ compute_sandwich <- function(
 #' @param subset Integer vector of parameter indices to compute bands for.
 #'   Default `NULL` (all parameters).
 #' @param covariance Numeric covariance matrix (only when `object` is numeric).
+#' @param df Degrees of freedom of the t reference distribution, or `NULL`
+#'   (default) for the normal (only when `object` is numeric). A fitted
+#'   estimator supplies its own, so passing `df` with one raises an error
+#'   carrying the class `deli_confidence_bands_df`.
 #' @param ... Not used. Must be empty, so a name that is not one of the
 #'   documented arguments is an error rather than silently ignored.
 #'
@@ -1336,6 +1343,7 @@ confidence_bands <- new_generic(
     seed = NULL,
     subset = NULL,
     covariance = NULL,
+    df = NULL,
     ...
   ) {
     S7::S7_dispatch()
@@ -1350,10 +1358,22 @@ method(confidence_bands, deli_estimator) <- function(
   seed = NULL,
   subset = NULL,
   covariance = NULL,
+  df = NULL,
   ...
 ) {
   rlang::check_dots_empty(call = rlang::caller_env())
   check_estimated(object)
+  if (!is.null(df)) {
+    cli::cli_abort(
+      c(
+        "!" = "{.arg df} can't be supplied with a fitted estimator.",
+        "i" = "The bands use the degrees of freedom of the fit, the ones
+               {.fn confint} uses."
+      ),
+      class = "deli_confidence_bands_df",
+      call = rlang::caller_env()
+    )
+  }
 
   if (!is.null(subset)) {
     theta <- object@theta[subset]
@@ -1369,7 +1389,8 @@ method(confidence_bands, deli_estimator) <- function(
     alpha = alpha,
     method = method,
     n_draws = n_draws,
-    seed = seed
+    seed = seed,
+    df = reference_df(object)
   )
 }
 
@@ -1381,6 +1402,7 @@ method(confidence_bands, class_numeric) <- function(
   seed = NULL,
   subset = NULL,
   covariance = NULL,
+  df = NULL,
   ...
 ) {
   rlang::check_dots_empty(call = rlang::caller_env())
@@ -1397,7 +1419,8 @@ method(confidence_bands, class_numeric) <- function(
     alpha = alpha,
     method = method,
     n_draws = n_draws,
-    seed = seed
+    seed = seed,
+    df = df
   )
 }
 
@@ -1411,6 +1434,12 @@ method(confidence_bands, class_numeric) <- function(
 #'   [confidence_bands()] for why this differs from Python's `1e6` estimator
 #'   default and how to match it.
 #' @param seed RNG seed. Default `NULL`.
+#' @param df Degrees of freedom of the t reference distribution, or `NULL`
+#'   (default) for the normal. With `df`, the sup-t critical value is a
+#'   quantile of the largest absolute coordinate of a multivariate t with this
+#'   many degrees of freedom, and the Bonferroni one a quantile of the t. To
+#'   match the bands [confidence_bands()] gives a fitted estimator `m` with a
+#'   finite-sample correction, pass `df = df.residual(m)`.
 #'
 #' @returns A p-by-2 matrix with columns `"lower"` and `"upper"`. Rows take
 #'   their names from `theta`, when it has any.
@@ -1430,7 +1459,8 @@ compute_confidence_bands <- function(
   alpha = 0.05,
   method = "supt",
   n_draws = 100000L,
-  seed = NULL
+  seed = NULL,
+  df = NULL
 ) {
   # as.numeric() strips the names, so they are kept aside for the row labels of
   # the returned bands, which are the same labels confint() puts on its rows.
@@ -1458,6 +1488,7 @@ compute_confidence_bands <- function(
     )
   }
   check_alpha(alpha)
+  check_reference_df(df)
 
   se <- sqrt(diag(covariance))
 
@@ -1480,6 +1511,13 @@ compute_confidence_bands <- function(
     if (k == 1) {
       draws <- matrix(draws, ncol = 1)
     }
+    # A multivariate t draw is a multivariate normal draw divided by the square
+    # root of an independent chi-squared draw over its degrees of freedom. The
+    # chi-squared draws follow the normal ones, so a fit without degrees of
+    # freedom consumes the random numbers it always did.
+    if (!is.null(df)) {
+      draws <- draws / sqrt(stats::rchisq(n_draws, df = df) / df)
+    }
     # Scale by SE and take absolute value
     scaled <- abs(sweep(draws, 2, se, `/`))
     # Max across parameters for each draw
@@ -1487,7 +1525,11 @@ compute_confidence_bands <- function(
     # Critical value is (1-alpha) quantile
     cv <- quantile(ts, probs = 1 - alpha, names = FALSE)
   } else if (method == "bonferroni") {
-    cv <- qnorm(1 - alpha / (2 * k))
+    cv <- if (is.null(df)) {
+      qnorm(1 - alpha / (2 * k))
+    } else {
+      stats::qt(1 - alpha / (2 * k), df = df)
+    }
   } else {
     cli::cli_abort(
       "Method {.val {method}} is not supported. Use {.val supt} or {.val bonferroni}."

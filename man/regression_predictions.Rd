@@ -4,7 +4,14 @@
 \alias{regression_predictions}
 \title{Generate predicted values from a regression model}
 \usage{
-regression_predictions(X, theta, covariance, offset = NULL, alpha = 0.05)
+regression_predictions(
+  X,
+  theta,
+  covariance,
+  offset = NULL,
+  alpha = 0.05,
+  df = NULL
+)
 }
 \arguments{
 \item{X}{Numeric n-by-p design matrix of covariate values for prediction.}
@@ -17,6 +24,12 @@ regression_predictions(X, theta, covariance, offset = NULL, alpha = 0.05)
 
 \item{alpha}{Numeric significance level for confidence intervals.
 Default \code{0.05} (95\% CIs).}
+
+\item{df}{Degrees of freedom of the t reference distribution for the
+intervals, or \code{NULL} (default) for the standard normal. For a fit \code{m} with
+a finite-sample correction, \code{df = df.residual(m)} gives the reference
+\code{\link[=deli-generics]{confint()}} uses. For a fit without one, leave it \code{NULL},
+which is also what \code{confint()} uses.}
 }
 \value{
 A data frame with n rows and columns: \code{predicted}, \code{variance},

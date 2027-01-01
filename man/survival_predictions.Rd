@@ -12,7 +12,8 @@ survival_predictions(
   measure = "survival",
   alpha = 0.05,
   deriv_method = "capprox",
-  dx = 1e-09
+  dx = 1e-09,
+  df = NULL
 )
 }
 \arguments{
@@ -46,6 +47,12 @@ number, which is checked whichever \code{deriv_method} is in force. The step is
 absolute and is floored at the floating-point resolution of each estimate,
 so a large parameter magnitude cannot silently reduce it to nothing; see
 \code{\link[=approx_differentiation]{approx_differentiation()}}.}
+
+\item{df}{Degrees of freedom of the t reference distribution for the
+intervals, or \code{NULL} (default) for the standard normal. For a fit \code{m} with
+a finite-sample correction, \code{df = df.residual(m)} gives the reference
+\code{\link[=deli-generics]{confint()}} uses. For a fit without one, leave it \code{NULL},
+which is also what \code{confint()} uses.}
 }
 \value{
 A data frame with columns: \code{time}, \code{predicted}, \code{variance},

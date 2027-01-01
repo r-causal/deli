@@ -324,6 +324,28 @@ check_null_length <- function(null, n_params) {
   invisible(NULL)
 }
 
+#' Validate the degrees of freedom of a t reference distribution
+#'
+#' `NULL` selects the standard normal. Anything else has to be a single
+#' positive number; `Inf` is accepted and gives the normal quantiles.
+#'
+#' @param df The degrees of freedom supplied.
+#' @param call The frame to report the error against.
+#' @returns Invisible `NULL`. Raises an error for any other value.
+#' @noRd
+check_reference_df <- function(df, call = rlang::caller_env()) {
+  if (is.null(df)) {
+    return(invisible(NULL))
+  }
+  if (!is.numeric(df) || length(df) != 1 || is.na(df) || df <= 0) {
+    cli::cli_abort(
+      "{.arg df} must be {.code NULL} or a single positive number.",
+      call = call
+    )
+  }
+  invisible(NULL)
+}
+
 #' @noRd
 check_alpha <- function(alpha) {
   if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {

@@ -16,6 +16,11 @@
 #' @param offset Optional numeric vector of n offsets. Default `NULL`.
 #' @param alpha Numeric significance level for confidence intervals.
 #'   Default `0.05` (95% CIs).
+#' @param df Degrees of freedom of the t reference distribution for the
+#'   intervals, or `NULL` (default) for the standard normal. For a fit `m` with
+#'   a finite-sample correction, `df = df.residual(m)` gives the reference
+#'   [`confint()`][deli-generics] uses. For a fit without one, leave it `NULL`,
+#'   which is also what `confint()` uses.
 #'
 #' @returns A data frame with n rows and columns: `predicted`, `variance`,
 #'   `lower`, `upper`. The rows are labeled by position regardless of the row
@@ -40,9 +45,11 @@ regression_predictions <- function(
   theta,
   covariance,
   offset = NULL,
-  alpha = 0.05
+  alpha = 0.05,
+  df = NULL
 ) {
   check_prediction_alpha(alpha)
+  check_reference_df(df)
 
   X <- coerce_design(X)
   theta <- as.numeric(theta)
@@ -61,7 +68,7 @@ regression_predictions <- function(
   # Confidence intervals. The variance is a quadratic form in a covariance
   # matrix rather than a numerical derivative, so it is not floored at zero the
   # way the two delta-method helpers below floor theirs.
-  band <- wald_band(yhat, sqrt(yhat_var), alpha)
+  band <- wald_band(yhat, sqrt(yhat_var), alpha, df)
 
   data.frame(
     predicted = yhat,
@@ -100,6 +107,11 @@ regression_predictions <- function(
 #'   absolute and is floored at the floating-point resolution of each estimate,
 #'   so a large parameter magnitude cannot silently reduce it to nothing; see
 #'   [approx_differentiation()].
+#' @param df Degrees of freedom of the t reference distribution for the
+#'   intervals, or `NULL` (default) for the standard normal. For a fit `m` with
+#'   a finite-sample correction, `df = df.residual(m)` gives the reference
+#'   [`confint()`][deli-generics] uses. For a fit without one, leave it `NULL`,
+#'   which is also what `confint()` uses.
 #'
 #' @returns A data frame with columns: `time`, `predicted`, `variance`,
 #'   `lower`, `upper`.
@@ -152,10 +164,12 @@ survival_predictions <- function(
   measure = "survival",
   alpha = 0.05,
   deriv_method = "capprox",
-  dx = 1e-9
+  dx = 1e-9,
+  df = NULL
 ) {
   check_prediction_alpha(alpha)
   check_dx(dx)
+  check_reference_df(df)
   # Validated here rather than where it is used, which is inside the delta
   # method, so that the report names the prediction the caller asked for.
   deriv_method <- check_deriv_method(deriv_method)
@@ -221,7 +235,7 @@ survival_predictions <- function(
   # where step-size cancellation can drive a near-zero variance slightly
   # negative; it is a no-op under exact autodiff, whose delta-method variance
   # is nonnegative by construction. Python does not clamp.
-  band <- wald_band(est, sqrt(pmax(var_m, 0)), alpha)
+  band <- wald_band(est, sqrt(pmax(var_m, 0)), alpha, df)
 
   data.frame(
     time = times,
@@ -366,6 +380,11 @@ aft_predictions_individual <- function(
 #'   absolute and is floored at the floating-point resolution of each estimate,
 #'   so a large parameter magnitude cannot silently reduce it to nothing; see
 #'   [approx_differentiation()].
+#' @param df Degrees of freedom of the t reference distribution for the
+#'   intervals, or `NULL` (default) for the standard normal. For a fit `m` with
+#'   a finite-sample correction, `df = df.residual(m)` gives the reference
+#'   [`confint()`][deli-generics] uses. For a fit without one, leave it `NULL`,
+#'   which is also what `confint()` uses.
 #'
 #' @returns A data frame with one row per time point and columns: `time`,
 #'   `predicted`, `variance`, `lower`, `upper`.
@@ -414,10 +433,12 @@ aft_predictions_function <- function(
   measure = "survival",
   alpha = 0.05,
   deriv_method = "capprox",
-  dx = 1e-9
+  dx = 1e-9,
+  df = NULL
 ) {
   check_prediction_alpha(alpha)
   check_dx(dx)
+  check_reference_df(df)
   # See survival_predictions() for why the method is judged here.
   deriv_method <- check_deriv_method(deriv_method)
 
@@ -490,7 +511,7 @@ aft_predictions_function <- function(
   # difference paths, where step-size cancellation can drive a near-zero
   # variance slightly negative; it is a no-op under exact autodiff. Python does
   # not clamp.
-  band <- wald_band(est, sqrt(pmax(var_m, 0)), alpha)
+  band <- wald_band(est, sqrt(pmax(var_m, 0)), alpha, df)
 
   data.frame(
     time = times,
@@ -748,8 +769,9 @@ check_prediction_alpha <- function(alpha) {
 
 #' Wald confidence limits
 #'
-#' The symmetric limits `estimate` plus and minus the two-sided standard normal
-#' critical value times `se`.
+#' The symmetric limits `estimate` plus and minus the two-sided critical value
+#' times `se`: the standard normal quantile without `df`, and the t quantile on
+#' `df` degrees of freedom with it.
 #'
 #' The standard error is taken already formed rather than derived from a
 #' variance, because the callers do not agree on how to reach it. The two
@@ -761,11 +783,17 @@ check_prediction_alpha <- function(alpha) {
 #' @param estimate Numeric vector of point estimates.
 #' @param se Numeric vector of standard errors.
 #' @param alpha Numeric significance level.
+#' @param df Degrees of freedom of the t reference distribution, or `NULL` for
+#'   the standard normal.
 #' @returns A list with numeric `lower` and `upper` elements, each the length of
 #'   `estimate`.
 #' @noRd
-wald_band <- function(estimate, se, alpha) {
-  z_alpha <- qnorm(1 - alpha / 2)
+wald_band <- function(estimate, se, alpha, df = NULL) {
+  z_alpha <- if (is.null(df)) {
+    qnorm(1 - alpha / 2)
+  } else {
+    stats::qt(1 - alpha / 2, df = df)
+  }
   list(
     lower = estimate - z_alpha * se,
     upper = estimate + z_alpha * se

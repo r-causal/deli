@@ -12,6 +12,7 @@ confidence_bands(
   seed = NULL,
   subset = NULL,
   covariance = NULL,
+  df = NULL,
   ...
 )
 }
@@ -41,6 +42,11 @@ Default \code{NULL} (all parameters).}
 
 \item{covariance}{Numeric covariance matrix (only when \code{object} is numeric).}
 
+\item{df}{Degrees of freedom of the t reference distribution, or \code{NULL}
+(default) for the normal (only when \code{object} is numeric). A fitted
+estimator supplies its own, so passing \code{df} with one raises an error
+carrying the class \code{deli_confidence_bands_df}.}
+
 \item{...}{Not used. Must be empty, so a name that is not one of the
 documented arguments is an error rather than silently ignored.}
 }
@@ -58,14 +64,17 @@ where \eqn{\hat{c}} is the adjusted critical value.
 }
 \details{
 The bands of a fitted estimator use its covariance matrix, including any
-finite-sample correction the fit applied, but the critical value always
-comes from a normal reference: the multivariate normal for sup-t and the
-standard normal for Bonferroni. For a corrected fit,
-\code{\link[=deli-generics]{confint()}} uses the t-distribution instead. Under CR1 it
-has \eqn{G - 1} degrees of freedom, where G is the number of clusters, so
-with few clusters the pointwise t critical value can exceed the simultaneous
-one, and the simultaneous bands can be narrower than the pointwise
-intervals.
+finite-sample correction the fit applied, and the same reference
+distribution as \code{\link[=deli-generics]{confint()}}. A fit with a finite-sample
+correction refers to the t-distribution on the degrees of freedom that
+\code{\link[=deli-generics]{df.residual()}} reports: \eqn{n - p} under HC1 and
+\eqn{G - 1} under CR1, where G is the number of clusters. Its sup-t
+critical value is then a quantile of the largest absolute coordinate of a
+multivariate t, and its Bonferroni critical value a quantile of the t. A fit
+without a correction refers to the multivariate normal and the standard
+normal, as \code{confint()} does. Either way, the simultaneous bands are at least
+as wide as the pointwise intervals, up to the Monte Carlo error of the sup-t
+critical value.
 }
 \examples{
 \dontshow{if (requireNamespace("MASS", quietly = TRUE)) withAutoprint(\{ # examplesIf}
