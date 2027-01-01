@@ -90,6 +90,8 @@ ee_formal_kinds <- function() {
     entry = "per_observation",
     id = "per_observation",
     exit_before = "per_observation",
+    # The stratum each unit belongs to in a conditional logistic regression.
+    strata = "per_observation",
     # The outcome distribution and how the mean is linked to the design, and
     # the fixed variance power the tweedie reads from `hyperparameter`.
     distribution = "specification",

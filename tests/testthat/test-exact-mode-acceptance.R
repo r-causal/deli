@@ -62,6 +62,7 @@
 #   ee_dlasso_regression            verified
 #   ee_additive_regression          verified (bread tolerance 1e-5)
 #   ee_mlogit                       verified
+#   ee_clogit                       verified
 #   ee_beta_regression              verified
 #   ee_tobit                        verified
 # causal
@@ -488,6 +489,24 @@ test_that("exact mode matches capprox for mlogit, beta, and tobit", {
     function(t) ee_tobit(t, X = tob$X, y = tob$y, lower = tob$lower),
     tob$init,
     "ee_tobit"
+  )
+})
+
+test_that("exact mode matches capprox for ee_clogit", {
+  set.seed(808)
+  strata <- rep(seq_len(40), sample(3:12, 40, replace = TRUE))
+  n <- length(strata)
+  X <- base::cbind(rnorm(n), rbinom(n, 1, 0.5))
+  y <- rbinom(n, 1, plogis(0.5 + X %*% c(0.6, -0.4) + rnorm(40)[strata]))
+  expect_exact_acceptable(
+    function(t) {
+      aggregate_efuncs(
+        ee_clogit(t, X = X, y = y, strata = strata),
+        group = strata
+      )
+    },
+    c(0, 0),
+    "ee_clogit"
   )
 })
 

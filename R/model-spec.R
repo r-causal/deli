@@ -111,7 +111,9 @@ per_observation_ee_args <- function() {
     # its own time.
     "entry",
     "id",
-    "exit_before"
+    "exit_before",
+    # The stratum each unit belongs to in a conditional logistic regression.
+    "strata"
   )
 }
 

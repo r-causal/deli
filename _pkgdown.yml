@@ -111,6 +111,7 @@ reference:
       - ee_beta_regression
       - ee_tobit
       - ee_mlogit
+      - ee_clogit
       - ee_additive_regression
 
   - title: Causal Estimating Equations

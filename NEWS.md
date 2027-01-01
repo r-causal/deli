@@ -2,6 +2,15 @@
 
 ## New features
 
+* New `ee_clogit()` fits conditional logistic regression for matched or
+  stratified data. It returns one column per unit. Summed within each stratum
+  with `aggregate_efuncs(..., group = strata)`, the columns give the score of
+  the exact conditional likelihood that `survival::clogit(method = "exact")`
+  maximizes. The conditional probabilities are computed exactly, and strata of
+  thousands of units, or with linear predictors that differ widely, can be
+  fitted. Strata with no events or only events give columns of zeros. You can
+  use any derivative method, including `deriv_method = "exact"`.
+
 * When estimating functions are aggregated with `aggregate_efuncs()`, deli now
   applies the CR1 small-sample correction by default. CR1 multiplies the meat
   by G / (G - 1) * (n - 1) / (n - p), where G is the number of clusters, n is

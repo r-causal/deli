@@ -702,6 +702,348 @@ ee_mlogit <- function(theta, X, y, weights = NULL, offset = NULL) {
   do.call(rbind, efuncs)
 }
 
+#' Estimating equation for conditional logistic regression
+#'
+#' Returns a p-by-n matrix with one column per unit for conditional logistic
+#' regression, the logistic model for matched or stratified data that
+#' conditions on the number of events in each stratum. The columns within a
+#' stratum are not independent contributions, so sum them with
+#' `aggregate_efuncs(ee_clogit(...), group = strata)` before solving. A `group`
+#' that holds several whole strata also works.
+#'
+#' Column i is \eqn{x_i \{y_i - \pi_i(\theta)\}}, where \eqn{\pi_i} is the
+#' probability that unit i has the event given the linear predictors of its
+#' stratum and the stratum's number of events. The sum of the columns within a
+#' stratum is that stratum's score under the exact conditional likelihood, the
+#' likelihood that `survival::clogit(method = "exact")` maximizes.
+#'
+#' @details
+#' In a stratum with no events, or with only events, \eqn{\pi_i = y_i} for
+#' every unit. Its columns are exactly zero, so it has no effect on the
+#' estimates or on the uncorrected sandwich variance. By default, deli applies
+#' the CR1 correction to aggregated estimating functions. When you group by
+#' stratum, each of these strata counts as a cluster and its units count as
+#' observations in that correction, so drop them from the data first if you
+#' want the correction to count only the strata that contribute.
+#'
+#' Leave out the intercept and any other column of `X` that is constant within
+#' every stratum. The score for its coefficient is zero in every stratum
+#' whatever the coefficient is, so the coefficient cannot be estimated.
+#'
+#' The conditional probability for unit i is a ratio of sums over the subsets
+#' of its stratum with the stratum's number of events: the numerator sums over
+#' the subsets that hold unit i, and the denominator over all of them.
+#' `ee_clogit()` computes these sums exactly by a recursion over the units,
+#' without listing the subsets. For a stratum of \eqn{n_j} units with
+#' \eqn{T_j} events, the time grows with \eqn{n_j \min(T_j, n_j - T_j)}, and
+#' the recursion needs storage proportional to
+#' \eqn{\sqrt{n_j} \min(T_j, n_j - T_j)} beyond a few vectors of length
+#' \eqn{n_j}, so strata of thousands of units are practical. The probabilities
+#' remain finite when the linear predictors of a stratum differ by hundreds on
+#' the log-odds scale. In a stratum with both events and non-events, a linear
+#' predictor that is not finite gives `NA` columns for all of the stratum's
+#' units.
+#'
+#' Case weights are not supported. The estimating equation comes from the
+#' unweighted conditional likelihood, and weighting the units would change it.
+#'
+#' Use the function interface of [m_estimate()], as in the example. The
+#' formula interface does not aggregate the columns by stratum.
+#'
+#' You can use any derivative method, including `deriv_method = "exact"`.
+#'
+#' @param theta Numeric vector of length p, the number of columns of `X`.
+#' @param X Numeric n-by-p design matrix, without an intercept.
+#' @param y Numeric vector of n outcomes, each zero or one.
+#' @param strata Vector of length n giving the stratum of each unit. Missing
+#'   values are not allowed.
+#' @param offset Optional numeric vector of n offsets, added to the linear
+#'   predictor. Default `NULL`.
+#'
+#' @returns A p-by-n matrix, one column per unit, to be summed within strata
+#'   with [aggregate_efuncs()].
+#'
+#' @examples
+#' # Forty strata of five units, with a shift in the log odds shared within
+#' # each stratum. Conditioning on the number of events in a stratum removes
+#' # the shift, so it is not estimated.
+#' set.seed(1)
+#' strata <- rep(1:40, each = 5)
+#' n <- length(strata)
+#' X <- cbind(rnorm(n), rbinom(n, 1, 0.5))
+#' shift <- rnorm(40)[strata]
+#' y <- rbinom(n, 1, plogis(-0.5 + X %*% c(0.6, -0.4) + shift))
+#'
+#' # Sum the columns within each stratum before solving.
+#' psi <- function(theta) {
+#'   aggregate_efuncs(
+#'     ee_clogit(theta, X = X, y = y, strata = strata),
+#'     group = strata
+#'   )
+#' }
+#' m <- m_estimate(stacked_equations = psi, init = c(0, 0))
+#' coef(m)
+#'
+#' # Standard errors are cluster-robust, with each stratum a cluster.
+#' sqrt(diag(vcov(m)))
+#'
+#' @export
+ee_clogit <- function(theta, X, y, strata, offset = NULL) {
+  X <- coerce_design(X)
+  n <- nrow(X)
+  y <- as.numeric(y)
+  check_data_length(y, n, "y")
+  if (anyNA(y)) {
+    cli::cli_abort("{.arg y} must not hold missing values.")
+  }
+  if (!all(y %in% c(0, 1))) {
+    cli::cli_abort("Every value of {.arg y} must be either zero or one.")
+  }
+  check_data_length(strata, n, "strata")
+  if (anyNA(strata)) {
+    cli::cli_abort("{.arg strata} must not hold missing values.")
+  }
+  if (!is.null(offset)) {
+    check_data_length(offset, n, "offset")
+  }
+  if (length(theta) != ncol(X)) {
+    cli::cli_abort(
+      c(
+        "Parameter length mismatch.",
+        "x" = "Got {length(theta)} parameters, expected {ncol(X)}.",
+        "i" = "{.arg theta} takes one parameter for each column of {.arg X}."
+      )
+    )
+  }
+
+  eta <- pt_as_vector(X %*% theta)
+  if (!is.null(offset)) {
+    eta <- eta + as.numeric(offset)
+  }
+
+  pi <- clogit_probabilities(eta, y, strata)
+  t(X * (y - pi))
+}
+
+#' Conditional probabilities of the event, stratum by stratum
+#'
+#' Splits the units by stratum and computes, for each unit, the probability of
+#' the event given its stratum's linear predictors and number of events. A
+#' stratum with no events or only events returns `y` itself, so its residuals
+#' are exactly zero. A stratum holding a linear predictor that is not finite
+#' returns `NA` for each of its units.
+#'
+#' Under exact differentiation the linear predictor carries a tangent, and the
+#' recursion carries the tangent of each of its values alongside it, so the
+#' result is a tangent-carrying vector.
+#'
+#' @param eta Length-n linear predictor, numeric or tangent-carrying.
+#' @param y Length-n numeric vector of zeros and ones.
+#' @param strata Length-n vector of stratum labels.
+#' @returns A length-n numeric vector, or a PrimalTangentArray when `eta`
+#'   carries a tangent.
+#' @noRd
+clogit_probabilities <- function(eta, y, strata) {
+  carry <- is_tangent_container(eta)
+  if (carry) {
+    parts <- pt_arrays(eta)
+    value <- as.vector(parts$primal)
+    tangent <- as.vector(pt_recycle_tangent(parts$primal, parts$tangent))
+  } else {
+    value <- eta
+  }
+  n <- length(value)
+  pi <- y
+  d_pi <- numeric(n)
+
+  # Group on exact values, as aggregate_efuncs() does. split() on the labels
+  # themselves would merge numbers that agree to 15 significant digits.
+  for (ix in split(seq_len(n), match(strata, unique(strata)))) {
+    events <- sum(y[ix])
+    if (events == 0 || events == length(ix)) {
+      next
+    }
+    if (!all(is.finite(value[ix]))) {
+      pi[ix] <- NA_real_
+      d_pi[ix] <- NA_real_
+      next
+    }
+    stratum <- clogit_stratum(
+      value[ix],
+      events,
+      if (carry) tangent[ix]
+    )
+    pi[ix] <- stratum$pi
+    if (carry) {
+      d_pi[ix] <- stratum$d_pi
+    }
+  }
+
+  if (carry) {
+    return(primal_tangent_array(pi, d_pi))
+  }
+  pi
+}
+
+#' Conditional probabilities of the event within one stratum
+#'
+#' For a stratum of n units with T events and linear predictors `eta`, the
+#' probability that unit i has the event given T is
+#' \deqn{\pi_i = p_i P(S_{-i} = T - 1) / P(S = T),}
+#' where S is the sum of independent Bernoulli variables with probabilities
+#' \eqn{p_i = \mathrm{expit}(c + \eta_i)} and \eqn{S_{-i}} is the same sum
+#' without unit i. That ratio does not depend on the shift c, which is chosen
+#' so that the \eqn{p_i} sum to T. Then P(S = T) is near its largest value,
+#' and the probabilities the recursion works with stay far from underflow.
+#'
+#' The T-th largest linear predictor is subtracted from all of them first,
+#' which leaves \eqn{\pi_i} unchanged, and each difference is then held between
+#' -1,000 and 1,000. A unit more than 1,000 from that value has a conditional
+#' probability within \eqn{n e^{-1000}} of zero or one, which is zero or one in
+#' double precision. Each difference is rounded relative to its own size, so the
+#' units close to that value keep full precision however far away the others
+#' are. The probabilities are therefore exact to rounding error for the linear
+#' predictors as stored, over any span. The stored values are still limited by
+#' the spacing of doubles, which is 0.125 near 1e15.
+#'
+#' The shift is then bracketed from the stratum's own linear predictors. At
+#' `qlogis(T / n) - max(eta)` every \eqn{p_i} is at most T / n, so their sum is
+#' at most T, and at `qlogis(T / n) - min(eta)` it is at least T. The shift is
+#' found on plain numbers and not differentiated: \eqn{\pi_i} does not depend on
+#' it, so the derivative taken with the shift held fixed is the derivative of
+#' \eqn{\pi_i}.
+#'
+#' The distribution of the partial sums of the first k units comes from the
+#' recursion \eqn{F_k(t) = F_{k-1}(t)(1 - p_k) + F_{k-1}(t - 1) p_k}, and that
+#' of the units after k from the same recursion run from the other end. Then
+#' \eqn{P(S_{-k} = T - 1) = \sum_t F_{k-1}(t) B_{k+1}(T - 1 - t)}.
+#'
+#' Only t = 0, ..., T is needed, so a stratum with more events than non-events
+#' is mirrored first: with the signs of the linear predictors reversed and the
+#' non-events counted as events, \eqn{\pi_i} is one minus the mirrored value.
+#' The forward pass keeps every s-th row, with s about the square root of n,
+#' and the backward pass keeps one row and rebuilds each block of s forward
+#' rows from the row kept at its start. The stratum needs about
+#' \eqn{2 \sqrt{n} (T + 1)} numbers rather than \eqn{2 (n + 1)(T + 1)}, at the
+#' cost of a second forward pass.
+#'
+#' When `d_eta` is supplied, every row of the recursion carries its tangent
+#' along with it, by the product rule applied to the step above.
+#'
+#' @param eta Numeric linear predictors of the stratum's units, all finite.
+#' @param events The stratum's number of events, strictly between zero and the
+#'   number of units.
+#' @param d_eta Optional numeric tangent of `eta`.
+#' @returns A list with `pi`, the conditional probabilities, and `d_pi`, their
+#'   tangent, which is `NULL` when `d_eta` is.
+#' @noRd
+clogit_stratum <- function(eta, events, d_eta = NULL) {
+  n <- length(eta)
+  carry <- !is.null(d_eta)
+  if (2 * events > n) {
+    mirrored <- clogit_stratum(-eta, n - events, if (carry) -d_eta)
+    return(list(
+      pi = 1 - mirrored$pi,
+      d_pi = if (carry) -mirrored$d_pi
+    ))
+  }
+
+  # `events` is the count after any mirroring. The limit of 1,000 also keeps the
+  # bracket below narrow, and brings back a difference that overflowed.
+  pivot <- sort(eta, decreasing = TRUE)[events]
+  eta <- pmin(pmax(eta - pivot, -1000), 1000)
+  bracket <- stats::qlogis(events / n) - c(max(eta), min(eta))
+  if (bracket[2] - bracket[1] < 1e-12) {
+    shift <- bracket[1]
+  } else {
+    shift <- stats::uniroot(
+      function(s) sum(stats::plogis(s + eta)) - events,
+      bracket + c(-1e-8, 1e-8),
+      tol = 1e-12
+    )$root
+  }
+  p <- stats::plogis(shift + eta)
+  q <- stats::plogis(shift + eta, lower.tail = FALSE)
+  d_p <- if (carry) p * q * d_eta
+
+  # One unit's step in the recursion, on a row of probabilities for t = 0..T
+  # and on its tangent. The tangent of q is the negative of the tangent of p.
+  width <- events + 1L
+  advance <- function(row, k) {
+    row * q[k] + c(0, row[-width]) * p[k]
+  }
+  advance_tangent <- function(d_row, row, k) {
+    shifted <- c(0, row[-width])
+    d_shifted <- c(0, d_row[-width])
+    d_row * q[k] + d_shifted * p[k] + (shifted - row) * d_p[k]
+  }
+
+  # Forward pass, keeping the row at the start of each block of `size` units.
+  size <- max(1L, ceiling(sqrt(n)))
+  blocks <- ceiling(n / size)
+  kept <- base::matrix(0, blocks, width)
+  d_kept <- if (carry) base::matrix(0, blocks, width)
+  row <- c(1, numeric(events))
+  d_row <- numeric(width)
+  for (k in seq_len(n)) {
+    if ((k - 1L) %% size == 0L) {
+      kept[(k - 1L) %/% size + 1L, ] <- row
+      if (carry) {
+        d_kept[(k - 1L) %/% size + 1L, ] <- d_row
+      }
+    }
+    if (carry) {
+      d_row <- advance_tangent(d_row, row, k)
+    }
+    row <- advance(row, k)
+  }
+  total <- row[width]
+  d_total <- d_row[width]
+
+  # Backward pass. `after` is the distribution of the sum of the units after
+  # the current one; each block's forward rows are rebuilt from its kept row.
+  before_index <- seq_len(events)
+  after_index <- rev(seq_len(events))
+  leave_one_out <- numeric(n)
+  d_leave_one_out <- numeric(n)
+  after <- c(1, numeric(events))
+  d_after <- numeric(width)
+  for (b in rev(seq_len(blocks))) {
+    units <- ((b - 1L) * size + 1L):min(n, b * size)
+    before <- base::matrix(0, length(units), width)
+    d_before <- if (carry) base::matrix(0, length(units), width)
+    row <- kept[b, ]
+    d_row <- if (carry) d_kept[b, ]
+    for (r in seq_along(units)) {
+      before[r, ] <- row
+      if (carry) {
+        d_before[r, ] <- d_row
+        d_row <- advance_tangent(d_row, row, units[r])
+      }
+      row <- advance(row, units[r])
+    }
+    for (r in rev(seq_along(units))) {
+      k <- units[r]
+      leave_one_out[k] <- sum(before[r, before_index] * after[after_index])
+      if (carry) {
+        d_leave_one_out[k] <- sum(
+          d_before[r, before_index] *
+            after[after_index] +
+            before[r, before_index] * d_after[after_index]
+        )
+        d_after <- advance_tangent(d_after, after, k)
+      }
+      after <- advance(after, k)
+    }
+  }
+
+  pi <- p * leave_one_out / total
+  d_pi <- if (carry) {
+    (d_p * leave_one_out + p * d_leave_one_out) / total - pi * d_total / total
+  }
+  list(pi = pi, d_pi = d_pi)
+}
+
 #' Estimating equation for beta regression
 #'
 #' Beta regression for outcomes in (0, 1) using mean-precision
