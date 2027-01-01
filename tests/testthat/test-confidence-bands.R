@@ -483,3 +483,34 @@ test_that("the bands of a fitted estimator refuse a df of their own", {
     class = "deli_confidence_bands_df"
   )
 })
+
+test_that("bands with infinite df are the normal bands", {
+  skip_if_not_installed("MASS")
+  theta <- c(1, 2)
+  covariance <- matrix(c(0.1, 0.03, 0.03, 0.2), nrow = 2)
+  se <- sqrt(diag(covariance))
+
+  expect_no_warning(
+    supt <- compute_confidence_bands(theta, covariance, seed = 1, df = Inf)
+  )
+  expect_identical(
+    supt,
+    compute_confidence_bands(theta, covariance, seed = 1)
+  )
+  expect_identical(
+    confidence_bands(theta, covariance = covariance, seed = 1, df = Inf),
+    supt
+  )
+
+  bonferroni <- compute_confidence_bands(
+    theta,
+    covariance,
+    method = "bonferroni",
+    df = Inf
+  )
+  expect_equal(
+    (bonferroni[, "upper"] - theta) / se,
+    rep(stats::qnorm(1 - 0.05 / 4), 2),
+    tolerance = 1e-10
+  )
+})

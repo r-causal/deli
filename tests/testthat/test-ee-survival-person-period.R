@@ -541,6 +541,36 @@ test_that("id sums by person as aggregate_efuncs() does", {
   expect_equal(ncol(by_row), nrow(d))
 })
 
+test_that("a fit to external sums with no correction matches a fit with id", {
+  d <- pp_sim_data()
+  X <- cbind(d$x, d$z)
+  k <- length(unique(d$stop[d$y == 1]))
+  init <- c(0, 0, -2, rep(0, k - 1))
+  with_id <- m_estimate(
+    function(theta) {
+      ee_plogit(theta, X, d$stop, d$y, entry = d$start, id = d$id)
+    },
+    init = init,
+    deriv_method = "exact"
+  )
+  external <- m_estimate(
+    function(theta) {
+      aggregate_efuncs(
+        ee_plogit(theta, X, d$stop, d$y, entry = d$start),
+        d$id
+      )
+    },
+    init = init,
+    deriv_method = "exact",
+    finite_correction = "none"
+  )
+
+  expect_equal(coef(external), coef(with_id), tolerance = 1e-10)
+  expect_equal(vcov(external), vcov(with_id), tolerance = 1e-10)
+  expect_identical(df.residual(external), df.residual(with_id))
+  expect_equal(confint(external), confint(with_id), tolerance = 1e-10)
+})
+
 test_that("the order of the rows and the type of id do not matter", {
   d <- pp_sim_data()
   k <- length(unique(d$stop[d$y == 1]))

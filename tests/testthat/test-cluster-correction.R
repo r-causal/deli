@@ -698,3 +698,56 @@ test_that("finite_correction accepts 'none' and 'CR1' and names them when refusi
     "none"
   )
 })
+
+# ---- a correction that carries a name ----------------------------------------
+
+# Extracting a setting with single brackets, as in `settings["correction"]`,
+# keeps its name. The name must not change what the fit does.
+named_correction_fit <- function(estimator, correction) {
+  psi <- function(theta) {
+    aggregate_efuncs(
+      ee_regression(
+        theta,
+        X = cbind(1, 1:8),
+        y = c(1, 4, 2, 4, 3, 5, 7, 9),
+        model = "linear"
+      ),
+      group = rep(1:4, each = 2)
+    )
+  }
+  estimate(estimator(psi, init = c(0, 0), finite_correction = correction))
+}
+
+for (estimator_name in c("MEstimator", "GMMEstimator")) {
+  for (correction in c("CR1", "cr1", "HC1", "none")) {
+    test_that(
+      paste("a named", correction, "is the plain one for", estimator_name),
+      {
+        skip_if_not_installed("MASS")
+        estimator <- get(estimator_name)
+        plain <- named_correction_fit(estimator, correction)
+        named <- named_correction_fit(estimator, c(a = correction))
+
+        expect_identical(named@applied_correction, plain@applied_correction)
+        expect_identical(df.residual(named), df.residual(plain))
+        expect_identical(confint(named), confint(plain))
+        for (method in c("supt", "bonferroni")) {
+          expect_identical(
+            confidence_bands(named, method = method, seed = 1),
+            confidence_bands(plain, method = method, seed = 1)
+          )
+        }
+      }
+    )
+  }
+}
+
+test_that("compute_sandwich() takes a named correction", {
+  psi <- function(theta) matrix(c(1, 2, 4) - theta[1], nrow = 1)
+  for (correction in c("HC1", "CR1", "none")) {
+    expect_identical(
+      compute_sandwich(psi, 7 / 3, finite_correction = c(a = correction)),
+      compute_sandwich(psi, 7 / 3, finite_correction = correction)
+    )
+  }
+})
