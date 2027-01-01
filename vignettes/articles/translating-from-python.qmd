@@ -135,7 +135,7 @@ are listed in the final column.
 | `ee_mean_sensitivity_analysis` | `ee_mean_sensitivity_analysis` | |
 | `ee_survival_model(theta, t, delta, distribution)` | `ee_survival_model(theta, time, event, distribution)` | `t` becomes `time`, `delta` becomes `event`. |
 | `ee_aft(theta, X, t, delta, distribution, weights)` | `ee_aft(theta, X, time, event, distribution, ...)` | `t` becomes `time`, `delta` becomes `event`; R adds `offset`. |
-| `ee_plogit(theta, X, t, delta, S, ...)` | `ee_plogit(theta, X, time, event, S, ...)` | `t` becomes `time`, `delta` becomes `event`; R adds `offset`. |
+| `ee_plogit(theta, X, t, delta, S, ...)` | `ee_plogit(theta, X, time, event, S, ...)` | `t` becomes `time`, `delta` becomes `event`; R adds `offset`, `entry`, `id`, and `exit_before`. |
 | `ee_rogan_gladen` | `ee_rogan_gladen` | |
 | `ee_rogan_gladen_extended` | `ee_rogan_gladen_extended` | |
 | `ee_regression_calibration` | `ee_regression_calibration` | |
@@ -292,7 +292,15 @@ constant `k`.
 event indicator. Python names them `t` and `delta`; deli names them `time` and
 `event`, which reads more clearly and is consistent across the survival family
 and the `plogit_predict` helper. deli additionally accepts an `offset` on
-`ee_aft` and `ee_plogit`.
+`ee_aft`, `ee_plogit`, and `plogit_predict`.
+
+`ee_plogit` also takes person-period and counting-process rows, which Python
+does not: `entry` gives the start of each row's interval, `id` sums the rows of
+each person so that each person is one cluster, and a row marked by
+`exit_before` is not at risk at its own time, for a censoring model in which an
+event comes before censoring in the same period. With a supplied `S`, deli
+refuses an event at a time that is not a whole number of at least 1, which
+Python drops without a message.
 
 ### Gompertz survival predictions
 

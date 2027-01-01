@@ -43,6 +43,19 @@ whose reference residual is its exact negative, so the equations cancel to
 zero at every value of the parameters and a fit of them reports the values
 it started from with no variance. A two-level outcome is logistic
 regression, which \code{\link[=ee_glm]{ee_glm()}} fits with \code{distribution = "binomial"}.
+\item \code{deli_plogit_data_error}: the data given to \code{\link[=ee_plogit]{ee_plogit()}} or
+\code{\link[=plogit_predict]{plogit_predict()}} cannot be placed on the time grid. Both classes below
+lead it, so a handler for it catches either.
+\item \code{deli_plogit_off_grid_event}: with \code{S} supplied, an event at a time that
+is not a whole number of at least 1, which no unit-time interval holds.
+Leads \code{deli_plogit_data_error}.
+\item \code{deli_plogit_person_period_error}: the rows given to \code{\link[=ee_plogit]{ee_plogit()}} do not
+describe intervals of follow-up. That covers an \code{entry} that is not before
+its \code{time}; a missing value in \code{entry}, \code{id}, \code{exit_before}, or \code{time}; an
+\code{exit_before} that is neither 0 nor 1, or that is 1 on a row whose \code{event}
+is 1; and, with \code{id}, one person's rows overlapping, more than one row of a
+person ending in an event or an exit, or such a row that is not the
+person's last. Leads \code{deli_plogit_data_error}.
 }
 }
 

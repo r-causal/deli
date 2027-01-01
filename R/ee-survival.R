@@ -247,33 +247,124 @@ ee_survival_model <- function(theta, time, event, distribution) {
 #' Estimating equation for pooled logistic regression
 #'
 #' Returns a p-by-n matrix of estimating equation contributions for pooled
-#' logistic regression with discrete-time survival data. This implementation
-#' does not require creation of a long data set.
+#' logistic regression with discrete-time survival data. With one row per
+#' person, this implementation does not require creation of a long data set. It
+#' also takes one, with one row per person and period or per stretch of
+#' follow-up, so that covariates, weights, and offsets can change over time.
 #'
 #' @param theta Numeric vector of length `b + p_s`, where `b` is the number
 #'   of covariate columns in `X`. When `S` is supplied, `p_s` is `ncol(S)`;
 #'   when `S = NULL`, `p_s` is `K`, the number of unique event times.
-#' @param X Numeric n-by-b design matrix for baseline covariates.
-#' @param time Numeric vector of n observed (possibly censored) times.
-#' @param event Numeric vector of n event indicators (1 = event, 0 = censored).
+#' @param X Numeric n-by-b design matrix of covariates, one row per row of the
+#'   data. On person-period or counting-process rows the covariates may change
+#'   from one row of a person to the next.
+#' @param time Numeric vector of n times at which each row's interval ends: the
+#'   observed (possibly censored) time on one row per person, or the end of each
+#'   period or stretch of follow-up on person-period and counting-process rows.
+#' @param event Numeric vector of n event indicators: 1 when the row's interval
+#'   ends in the event, 0 otherwise.
 #' @param S Optional time design matrix with K rows (one per time step) and
 #'   p_s columns. Default `NULL` uses disjoint indicators for unique event
-#'   times. When supplied, time is modeled over the unit-time intervals from one
-#'   to the maximum observed time, so K has to be the number of those intervals.
+#'   times. When supplied, time is modeled over the whole unit-time intervals up
+#'   to the largest time, so K has to be the number of those intervals, and
+#'   every event has to be at a whole time of at least 1, since an event between
+#'   whole times falls in no interval.
 #' @param unique_times Optional numeric vector of unique event times. Default
 #'   `NULL`. When `S = NULL` it names the time steps the disjoint indicators are
-#'   built for. When `S` is supplied the grid is the unit-time intervals up to
-#'   the maximum observed time, and that grid is also the binning of the
-#'   person-periods the equation is solved on, so `unique_times` may only agree
-#'   with it: a value equal to it is accepted and changes nothing, and any other
-#'   value is an error rather than the silently ignored argument Python
-#'   Delicatessen documents. [plogit_predict()] validates it the same way.
+#'   built for, in its own order, and the first of them is the reference time.
+#'   An event at a time not in `unique_times` is scored as a censoring, which is
+#'   what a stratified fit on the full data relies on: fitted with one
+#'   stratum's event times, the other stratum's events fall off the grid. When
+#'   `S` is supplied the grid is the unit-time intervals up to the maximum
+#'   observed time, and that grid is also the binning of the person-periods the
+#'   equation is solved on, so `unique_times` may only agree with it: a value
+#'   equal to it is accepted and changes nothing, and any other value is an
+#'   error rather than the silently ignored argument Python Delicatessen
+#'   documents. [plogit_predict()] validates it the same way.
 #' @param weights Optional numeric vector of n weights, or an n-by-K matrix of
-#'   time-varying weights with one column per time interval (K must equal the
-#'   number of unit-time intervals). Default `NULL`.
-#' @param offset Optional numeric vector of n offsets. Default `NULL`.
+#'   time-varying weights with one column per time on the grid: the distinct
+#'   event times, or `unique_times`, when `S` is `NULL`, and the whole unit-time
+#'   intervals up to the largest time when `S` is supplied. Default `NULL`.
+#'   Under `deriv_method = "exact"`, weights computed from `theta`, such as
+#'   inverse probability weights from a model stacked beside this one, are
+#'   supported as a vector only.
+#' @param offset Optional numeric vector of n offsets, or an n-by-K matrix with
+#'   one column per time on the grid, as for `weights`. A matrix with one column
+#'   is read as the vector. Default `NULL`.
+#' @param entry Optional numeric vector of n times at which each row's interval
+#'   starts. A row is at risk at the grid times after `entry` and up to `time`.
+#'   Default `NULL`, which puts each row at risk from the start of the grid. Set
+#'   `entry` later than the start of follow-up for left truncation.
+#' @param id Optional vector of n values naming the person each row belongs
+#'   to. With `id`, the estimating functions are summed by person, so the
+#'   return has one column per person and each person is one cluster in the
+#'   sandwich variance. Default `NULL`, one column per row.
+#' @param exit_before Optional vector of n values, 0 or 1 (or logical), marking
+#'   the rows whose interval ended in an event that comes before this model's
+#'   outcome in the same period. A marked row is not at risk at its own time.
+#'   Default `NULL`, no row marked.
 #'
-#' @returns A `(b + p_s)`-by-n matrix.
+#' @returns A `(b + p_s)`-by-n matrix, one column per row of the data. With
+#'   `id`, one column per person instead, labeled with the values of `id` and
+#'   in their sorted order.
+#'
+#' @section Person-period and counting-process rows:
+#' Each row of the data is the interval from `entry` to `time` of one person's
+#' follow-up, and it is at risk at the grid times `t` with `entry < t <= time`.
+#' That one rule covers three shapes of data:
+#'
+#' - one row per person, with `entry` and `id` left at `NULL`;
+#' - one row per person with delayed entry, with `entry` set to the time the
+#'   person came under observation;
+#' - person-period rows, with `entry = period - 1` and `time = period`, or
+#'   counting-process rows from `start` to `stop`, with `id` naming the person.
+#'
+#' The rows of one person cannot overlap, and a person can have at most one row
+#' that ends in an event or in `exit_before`, which has to be their last row.
+#' Gaps between rows are allowed. Data that broke one of these rules would have
+#' a period counted twice, which is what happens when `id` is given without
+#' `entry`, or an event counted that did not happen, which is what happens when
+#' a person's final status is copied onto all of their rows, so such data are
+#' refused. Recurrent events are not supported.
+#'
+#' The time grid depends on `time` and `event` alone, so [plogit_predict()] can
+#' rebuild it from the same two vectors.
+#'
+#' @section Clusters and stacking:
+#' With `id`, the columns are the people in the sorted order of `id`, labeled
+#' with its values: numeric order for a numeric `id`, and the order of the
+#' labels for a character or factor `id` (so `"10"` comes before `"2"`). This is
+#' the order [aggregate_efuncs()] gives, and `ee_plogit(..., id = id)` agrees
+#' with `aggregate_efuncs(ee_plogit(...), id)` to rounding.
+#'
+#' An estimating equation stacked beside this one has to have its columns in the
+#' same order. Otherwise one person's contributions are paired with another
+#' person's, and the sandwich variance is wrong without any message. An
+#' equation on the same rows can be passed through `aggregate_efuncs()` with the
+#' same `id`. An equation with one row per person has to be computed on data
+#' sorted by `id`, for example `people[order(people$id), ]`.
+#'
+#' To cluster above the person, such as by family or site, leave `id` at `NULL`
+#' and pass the return through `aggregate_efuncs()` with the cluster, since the
+#' rows of different people in one cluster overlap in time.
+#'
+#' @section An event before censoring in the same period:
+#' Within a period, an event comes before a censoring: a person censored at a
+#' time is at risk of the event at that time. A censoring model fitted to the
+#' same data has to follow the same order, so a person is not at risk of
+#' censoring in the period of their own event. Passing the outcome's event
+#' indicator as `exit_before` does that:
+#'
+#' ```r
+#' ee_plogit(theta, X, time, event = censored, exit_before = status)
+#' ```
+#'
+#' The outcome model and the censoring model are then on the same rows and the
+#' same `time`. With `S = NULL`, data in which no censoring time equals an event
+#' time give the same results with or without `exit_before`. With `S` supplied,
+#' every unit interval is on the grid, so a person is out of the censoring risk
+#' set in the period of their own event whether or not anyone was censored in
+#' it.
 #'
 #' @examples
 #' # Bladder tumor recurrence, comparing the novel treatment to placebo while
@@ -306,6 +397,63 @@ ee_survival_model <- function(theta, time, event, distribution) {
 #' # time, and each one after it is that time's departure from it.
 #' summary(m, subset = 1:3)
 #'
+#' # The same people on one row per person and month, with a covariate that
+#' # changes from month to month (here a simulated indicator of a checkup in
+#' # that month). `entry` and `time` bound each row, and `id` sums the rows of
+#' # each person, so each person is one cluster.
+#' set.seed(42)
+#' bladder <- collett_bladder
+#' bladder$id <- paste0("p", seq_len(nrow(bladder)))
+#' months <- bladder[rep(seq_len(nrow(bladder)), bladder$time), ]
+#' months$stop <- sequence(bladder$time)
+#' months$start <- months$stop - 1
+#' months$event <- as.numeric(months$delta == 1 & months$stop == months$time)
+#' months$checkup <- rbinom(nrow(months), 1, 0.3)
+#'
+#' X_months <- cbind(
+#'   novel = months$treat - 1,
+#'   months$init,
+#'   months$size,
+#'   months$checkup
+#' )
+#' psi_months <- function(theta) {
+#'   ee_plogit(
+#'     theta,
+#'     X = X_months,
+#'     time = months$stop,
+#'     event = months$event,
+#'     entry = months$start,
+#'     id = months$id
+#'   )
+#' }
+#' m_months <- m_estimate(
+#'   stacked_equations = psi_months,
+#'   init = c(rep(0, 4), -4, rep(0, k - 1))
+#' )
+#' summary(m_months, subset = 1:4)
+#'
+#' # The columns of psi_months() are the people in the sorted order of `id`,
+#' # which for a character `id` puts "p10" before "p2". An equation with one
+#' # row per person, here a logistic model of treatment on the initial tumors,
+#' # is stacked beside it on the people sorted the same way.
+#' people <- bladder[order(bladder$id), ]
+#' psi_stack <- function(theta) {
+#'   rbind(
+#'     ee_regression(
+#'       theta[1:3],
+#'       X = cbind(1, people$init, people$size),
+#'       y = people$treat - 1,
+#'       model = "logistic"
+#'     ),
+#'     psi_months(theta[-(1:3)])
+#'   )
+#' }
+#' m_stack <- m_estimate(
+#'   stacked_equations = psi_stack,
+#'   init = c(rep(0, 3), rep(0, 4), -4, rep(0, k - 1))
+#' )
+#' summary(m_stack, subset = 1:7)
+#'
 #' @export
 ee_plogit <- function(
   theta,
@@ -315,7 +463,10 @@ ee_plogit <- function(
   S = NULL,
   unique_times = NULL,
   weights = NULL,
-  offset = NULL
+  offset = NULL,
+  entry = NULL,
+  id = NULL,
+  exit_before = NULL
 ) {
   X <- coerce_design(X)
   time <- as.numeric(time) # observed times
@@ -345,8 +496,35 @@ ee_plogit <- function(
     time_design_matrix <- S
     # The grid is the equation's to build, and `nrow(S)` and `unique_times` may
     # only agree with it; see `plogit_unit_time_grid()`.
-    unique_times <- plogit_unit_time_grid(time, unique_times, nrow(S))
+    unique_times <- plogit_unit_time_grid(time, unique_times, nrow(S), event)
     n_time_steps <- length(unique_times)
+  }
+
+  # Rows that are intervals of follow-up, rows summed by person, rows that
+  # leave the risk set early, and an offset that changes over the grid all go
+  # through the path that lists the grid times each row covers. Everything
+  # else stays on the K-by-n matrices below, which give the results of earlier
+  # releases to the last bit. See `plogit_pair_ee()`.
+  uses_pairs <- !is.null(entry) ||
+    !is.null(id) ||
+    !is.null(exit_before) ||
+    plogit_by_time(offset, one_column_is_vector = TRUE)
+  if (uses_pairs) {
+    return(plogit_pair_ee(
+      beta_x = beta_x,
+      beta_s = beta_s,
+      X = X,
+      time = time,
+      event = event,
+      time_design_matrix = time_design_matrix,
+      disjoint = is.null(S),
+      unique_times = unique_times,
+      weights = weights,
+      offset = offset,
+      entry = entry,
+      id = id,
+      exit_before = exit_before
+    ))
   }
 
   # Log-odds contributions for covariates and time
@@ -385,17 +563,9 @@ ee_plogit <- function(
   # rejects any 2D weight array whose column count differs from the number of
   # time intervals. An n-by-1 matrix is not treated as a vector: with more than
   # one interval it fails the check, as a genuine time-varying matrix would.
-  if (is.matrix(w)) {
+  if (plogit_by_time(w, one_column_is_vector = FALSE)) {
     # Time-varying weights: n-by-K -> transpose to K-by-n
-    if (ncol(w) != n_time_steps || nrow(w) != n) {
-      cli::cli_abort(
-        c(
-          "2D {.arg weights} dimension mismatch.",
-          "x" = "Expected {n} row{?s} and {n_time_steps} column{?s},
-                 got {nrow(w)} row{?s} and {ncol(w)} column{?s}."
-        )
-      )
-    }
+    plogit_check_grid_matrix(w, n, n_time_steps, "weights", is.null(S))
     w_matrix <- t(w) # K-by-n
     residual_matrix <- residual_matrix * w_matrix
   } else {

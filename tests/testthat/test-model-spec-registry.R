@@ -84,6 +84,12 @@ ee_formal_kinds <- function() {
     q_eval = "per_observation",
     dose = "per_observation",
     response = "per_observation",
+    # Person-period and counting-process rows: where each row's interval
+    # starts, whose follow-up it is, and whether it left the risk set before
+    # its own time.
+    entry = "per_observation",
+    id = "per_observation",
+    exit_before = "per_observation",
     # The outcome distribution and how the mean is linked to the design, and
     # the fixed variance power the tweedie reads from `hyperparameter`.
     distribution = "specification",

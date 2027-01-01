@@ -119,6 +119,13 @@
 #' point estimates are those of [aft_predictions_individual()] and
 #' [plogit_predict()] for the same fit.
 #'
+#' An offset is carried into the prediction for either kind of fit: an
+#' `offset()` term is evaluated on `newdata`, and without `newdata` the offset
+#' the fit was made with is used. A pooled logistic fit on person-period or
+#' counting-process rows (see [ee_plogit()]) predicted without `newdata` gives
+#' one prediction per row of the data, each holding that row's covariates fixed
+#' over time, rather than one per person.
+#'
 #' [ee_survival_model()] has no surface here because the formula interface cannot
 #' drive it: it takes no design matrix, and the interface always passes the one
 #' it built. Predict from such a fit with [survival_predictions()].

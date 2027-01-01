@@ -528,7 +528,7 @@ test_that("predict() predicts a pooled logistic fit at new covariates", {
   expect_equal(p$fit, as.numeric(expected), tolerance = 1e-14)
 })
 
-test_that("predict() will not carry an offset into a pooled logistic fit", {
+test_that("predict() carries an offset into a pooled logistic fit", {
   data <- plogit_data()
   data$shift <- round(seq(-0.1, 0.1, length.out = nrow(data)), 4)
   k <- length(unique(data$time[data$delta == 1]))
@@ -539,7 +539,32 @@ test_that("predict() will not carry an offset into a pooled logistic fit", {
     event = delta,
     init = c(rep(0, 3), -4, rep(0, k - 1))
   )
-  expect_error(predict(m, times = 12), "offset")
+  times <- c(12, 24)
+
+  # An offset() term is evaluated on newdata like any other variable.
+  at <- data.frame(novel = c(0, 1), init = 2, size = 3, shift = c(0.3, -0.2))
+  p <- predict(m, newdata = at, times = times)
+  expected <- plogit_predict(
+    m@theta,
+    time = data$time,
+    event = data$delta,
+    X = cbind(c(0, 1), 2, 3),
+    times_to_predict = times,
+    offset = at$shift
+  )
+  expect_equal(p$fit, as.numeric(expected), tolerance = 1e-14)
+
+  # Without newdata the fitted offset is used, one value per fitted row.
+  p_fitted <- predict(m, times = times)
+  expected_fitted <- plogit_predict(
+    m@theta,
+    time = data$time,
+    event = data$delta,
+    X = cbind(data$novel, data$init, data$size),
+    times_to_predict = times,
+    offset = data$shift
+  )
+  expect_equal(p_fitted$fit, as.numeric(expected_fitted), tolerance = 1e-14)
 })
 
 test_that("predict() refuses an offset a pooled logistic fit took through ...", {
@@ -556,14 +581,25 @@ test_that("predict() refuses an offset a pooled logistic fit took through ...", 
   )
   at <- data.frame(novel = c(0, 1), init = 2, size = 3)
 
-  # An offset supplied through `...` cannot be evaluated on newdata, and the
-  # message about that says to write it into the formula instead. For this fit
-  # that is a dead end, since the formula offset is refused too, so the refusal
-  # that applies is the one reported.
+  # An offset supplied through `...` is one value per fitted row and cannot be
+  # evaluated on newdata, as for any other fit; written into the formula, it
+  # could be.
   err <- expect_error(predict(m, newdata = at, times = 12), "offset")
-  expect_match(flatten_message(err), "plogit_predict()", fixed = TRUE)
-  expect_match(flatten_message(err), "offset of zero", fixed = TRUE)
-  expect_false(grepl("evaluated on", flatten_message(err), fixed = TRUE))
+  expect_match(flatten_message(err), "evaluated on", fixed = TRUE)
+
+  # On the fitted rows the offset it was given is the one to use.
+  expect_equal(
+    predict(m, times = 12)$fit,
+    as.numeric(plogit_predict(
+      m@theta,
+      time = data$time,
+      event = data$delta,
+      X = cbind(data$novel, data$init, data$size),
+      times_to_predict = 12,
+      offset = data$shift
+    )),
+    tolerance = 1e-14
+  )
 })
 
 test_that("predict() cannot differentiate a pooled logistic fit exactly", {

@@ -12,22 +12,28 @@ plogit_predict(
   S = NULL,
   times_to_predict = NULL,
   measure = "survival",
-  unique_times = NULL
+  unique_times = NULL,
+  offset = NULL
 )
 }
 \arguments{
 \item{theta}{Numeric vector of estimated parameters from \code{ee_plogit}.}
 
-\item{time}{Numeric vector of n observed (possibly censored) times (same
-as in \code{ee_plogit}).}
+\item{time}{Numeric vector of the observed (possibly censored) times the
+model was fitted to, the same as in \code{ee_plogit}. For a fit on
+person-period or counting-process rows, the end time of each row. Together
+with \code{event} it rebuilds the time grid; its length need not match \code{X}.}
 
-\item{event}{Numeric vector of n event indicators (same as in
-\code{ee_plogit}).}
+\item{event}{Numeric vector of the event indicators the model was fitted to,
+the same as in \code{ee_plogit}, one per element of \code{time}.}
 
-\item{X}{Numeric n-by-b design matrix for covariates.}
+\item{X}{Numeric n-by-b design matrix of the covariate patterns to predict
+for, each held fixed over time.}
 
-\item{S}{Optional time design matrix, with one row per unit-time interval up
-to the maximum observed time. Default \code{NULL} uses disjoint indicators.}
+\item{S}{Optional time design matrix, with one row per whole unit-time
+interval up to the largest observed time. Default \code{NULL} uses disjoint
+indicators. With \code{S}, every event in \code{event} has to be at a whole time of
+at least 1, as in \code{\link[=ee_plogit]{ee_plogit()}}.}
 
 \item{times_to_predict}{Optional numeric vector of specific times to
 predict at. Default \code{NULL} returns all time steps.}
@@ -38,6 +44,11 @@ predict at. Default \code{NULL} returns all time steps.}
 \item{unique_times}{Optional numeric vector of unique event times.
 Default \code{NULL}. When \code{S} is supplied it may only agree with the time grid
 the function builds; see the section on a supplied time design matrix.}
+
+\item{offset}{Optional numeric vector of n offsets, one per row of \code{X}, or
+an n-by-K matrix with one column per time on the grid, the shapes
+\code{\link[=ee_plogit]{ee_plogit()}} takes. A matrix with one column is read as the vector.
+Default \code{NULL}.}
 }
 \value{
 A K-by-n matrix (or selected subset of rows if
