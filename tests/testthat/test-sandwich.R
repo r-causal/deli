@@ -293,6 +293,42 @@ test_that("finite_sample_correction() works for 1x1 meat", {
 
 # ---- compute_sandwich() integration -----------------------------------------
 
+test_that("compute_sandwich() counts parameters, not equations, under HC1", {
+  # Three moment conditions for two parameters: p in the HC1 factor
+  # n / (n - p) is the number of parameters, as the GMM fit counts it, not the
+  # number of rows of the over-identified return.
+  set.seed(1)
+  n <- 20
+  x <- stats::rnorm(n)
+  z <- stats::rnorm(n)
+  y <- 1 + 0.5 * x + stats::rnorm(n)
+  psi <- function(theta) {
+    r <- y - theta[1] - theta[2] * x
+    rbind(r, r * x, r * z)
+  }
+  fit <- gmm_estimate(
+    stacked_equations = psi,
+    init = c(1, 0.5),
+    deriv_method = "exact",
+    finite_correction = "HC1"
+  )
+  theta <- coef(fit)
+  hc1 <- compute_sandwich(
+    psi,
+    theta,
+    deriv_method = "exact",
+    finite_correction = "HC1"
+  )
+  uncorrected <- compute_sandwich(psi, theta, deriv_method = "exact")
+
+  expect_equal(unname(hc1) / n, unname(vcov(fit)), tolerance = 1e-10)
+  expect_equal(
+    unname(hc1),
+    unname(uncorrected) * n / (n - length(theta)),
+    tolerance = 1e-12
+  )
+})
+
 test_that("compute_sandwich() matches Python for mean EE", {
   ref <- load_fixture("ee_mean")
   y <- ref$y
