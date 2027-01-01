@@ -526,7 +526,15 @@ test_that("id sums by person as aggregate_efuncs() does", {
   by_person <- ee_plogit(th, X, d$stop, d$y, entry = d$start, id = d$id)
   by_row <- ee_plogit(th, X, d$stop, d$y, entry = d$start)
   aggregated <- aggregate_efuncs(by_row, d$id)
-  expect_equal(by_person, aggregated, tolerance = 1e-12)
+  expect_equal(
+    by_person,
+    aggregated,
+    tolerance = 1e-12,
+    ignore_attr = "deli_n_units"
+  )
+  # The sums by person are one column per person, as with one row per person,
+  # so they carry no count of rows and a fit applies no correction by default.
+  expect_null(attr(by_person, "deli_n_units"))
   expect_identical(colnames(by_person), colnames(aggregated))
   expect_identical(colnames(by_person), as.character(sort(unique(d$id))))
   expect_null(colnames(by_row))

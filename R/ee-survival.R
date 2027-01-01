@@ -337,6 +337,13 @@ ee_survival_model <- function(theta, time, event, distribution) {
 #' the order [aggregate_efuncs()] gives, and `ee_plogit(..., id = id)` agrees
 #' with `aggregate_efuncs(ee_plogit(...), id)` to rounding.
 #'
+#' The two differ in the finite-sample correction a fit applies by default.
+#' Summed by `id`, the columns are people, as they are with one row per person,
+#' so a fit applies no correction unless `finite_correction` asks for one.
+#' [aggregate_efuncs()] marks its return as clustered, so a fit to it applies the
+#' CR1 correction by default; pass `finite_correction = "none"` to that fit for
+#' the variance of the fit with `id`.
+#'
 #' An estimating equation stacked beside this one has to have its columns in the
 #' same order. Otherwise one person's contributions are paired with another
 #' person's, and the sandwich variance is wrong without any message. An

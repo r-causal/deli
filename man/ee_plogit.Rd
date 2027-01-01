@@ -126,6 +126,13 @@ labels for a character or factor \code{id} (so \code{"10"} comes before \code{"2
 the order \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} gives, and \code{ee_plogit(..., id = id)} agrees
 with \code{aggregate_efuncs(ee_plogit(...), id)} to rounding.
 
+The two differ in the finite-sample correction a fit applies by default.
+Summed by \code{id}, the columns are people, as they are with one row per person,
+so a fit applies no correction unless \code{finite_correction} asks for one.
+\code{\link[=aggregate_efuncs]{aggregate_efuncs()}} marks its return as clustered, so a fit to it applies the
+CR1 correction by default; pass \code{finite_correction = "none"} to that fit for
+the variance of the fit with \code{id}.
+
 An estimating equation stacked beside this one has to have its columns in the
 same order. Otherwise one person's contributions are paired with another
 person's, and the sandwich variance is wrong without any message. An
