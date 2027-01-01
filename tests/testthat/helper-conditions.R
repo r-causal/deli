@@ -22,6 +22,7 @@ collect_warnings <- function(expr) {
   withCallingHandlers(
     expr,
     warning = function(w) {
+      # jarl-ignore undesirable_operator: a handler collects warnings
       caught[[length(caught) + 1L]] <<- w
       invokeRestart("muffleWarning")
     }

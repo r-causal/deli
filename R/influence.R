@@ -23,6 +23,14 @@
 #'   [aggregate_efuncs()] has one row per group, labeled with the group value,
 #'   and every row is that group's influence rather than an observation's.
 #'
+#'   The values carry no finite-sample correction. If `IF` is the returned
+#'   matrix and n is its number of rows, `crossprod(IF) / n^2` reproduces the
+#'   uncorrected sandwich covariance matrix, which is what
+#'   [`vcov()`][deli-generics] returns only for a fit that applied no
+#'   correction. Under HC1, or the CR1 correction a clustered fit takes by
+#'   default, `vcov()` returns that matrix multiplied by the correction factor;
+#'   see `finite_correction` in [m_estimate()].
+#'
 #' @examples
 #' fit <- m_estimate(mpg ~ wt + hp, data = mtcars, .ee = ee_regression,
 #'                   model = "linear")

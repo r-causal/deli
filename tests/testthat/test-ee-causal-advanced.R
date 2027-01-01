@@ -1056,6 +1056,7 @@ test_that("ee_mean_sensitivity_analysis with a scalar intercept design emits no 
     ),
     warning = function(w) {
       if (grepl("Recycling array", conditionMessage(w))) {
+        # jarl-ignore undesirable_operator: a handler collects warnings
         recycling_warnings <<- c(recycling_warnings, conditionMessage(w))
         invokeRestart("muffleWarning")
       }

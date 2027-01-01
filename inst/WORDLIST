@@ -83,6 +83,7 @@ LM
 Lau
 Levenberg
 Lifecycle
+Lowercases
 MCAR
 MEstimator
 MINPACK
@@ -140,6 +141,8 @@ Shaquille
 Shpitser
 Silverman
 Springer
+Stata
+Stata's
 Stefanski
 Stensrud
 Streibig
@@ -149,6 +152,7 @@ TP
 Tchetgen
 Tweedie
 Ullah
+Unclustered
 Vegetabile
 Vina
 WB
@@ -181,7 +185,10 @@ cheminformatics
 collapsibility
 confounder
 cses
+dev
+differentiability
 digamma
+doi
 dyae
 epidemiologic
 estimand
@@ -195,8 +202,11 @@ heteroskedasticity
 homoskedasticity
 infty
 interoperate
+lexically
 ligand
 lm
+lowercases
+minimizer
 minpack
 mis
 misclassified
@@ -222,10 +232,15 @@ positionally
 pre
 preprint
 proliferator
+qquad
+quadratically
 randomised
 redescending
 redshift
 redshifts
+reframed
+reframes
+representable
 reweight
 reweighting
 reweights
@@ -242,7 +257,12 @@ transportability
 twangMediation
 tweedie
 ujaf
+unaggregated
+unclustered
+underflows
+unjudged
 unranked
 unstabilized
+untruncated
 varphi
 wiggliness

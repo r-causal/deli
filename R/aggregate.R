@@ -16,6 +16,30 @@
 #' [MEstimator()]. This changes the effective sample size used by the
 #' empirical sandwich variance estimator.
 #'
+#' By default, a fit whose estimating functions were aggregated applies the CR1
+#' small-sample correction. CR1 multiplies the meat by
+#' \eqn{G / (G - 1) \times (n - 1) / (n - p)}, where G is the number of groups,
+#' n is the number of observations before aggregation, and p is the number of
+#' parameters. This is the variance correction used by
+#' `sandwich::vcovCL(type = "HC1")` and by Stata's `regress` with clustered
+#' standard errors. CR1 allows more parameters than groups, but it requires at
+#' least two groups and more observations than parameters. Confidence intervals
+#' and P-values use the t-distribution with \eqn{G - 1} degrees of freedom.
+#'
+#' To reproduce the uncorrected cluster sandwich and standard normal inference
+#' that Python delicatessen reports, pass `finite_correction = "none"` to
+#' [m_estimate()], [MEstimator()], [gmm_estimate()], or [GMMEstimator()]. See
+#' `finite_correction` in [m_estimate()] for the other options.
+#'
+#' The fit identifies aggregated estimating functions by the `deli_n_units`
+#' attribute that this function adds to the matrix. An estimating function that
+#' returns the matrix unchanged preserves the attribute. Combining separately
+#' aggregated matrices with [base::rbind()] drops it, and so does returning a
+#' list of them to [compute_sandwich()], which binds them the same way. Either
+#' is read as unaggregated, and no correction is applied by default. To keep
+#' the attribute, stack the contributions first and call `aggregate_efuncs()`
+#' once.
+#'
 #' @param est_funcs A p-by-n matrix of estimating function contributions,
 #'   where p is the number of parameters and n is the number of observations.
 #'   A length-n vector is treated as a single parameter observed across n
@@ -31,6 +55,11 @@
 #'   label rather than by factor-level order and carry those labels; a level
 #'   with no observations contributes no column and so no label.
 #'
+#'   The `deli_n_units` attribute records n, the number of observations before
+#'   aggregation. If the input already has this attribute because it was itself
+#'   aggregated, its count is kept, so a second aggregation still counts the
+#'   original observations.
+#'
 #' @examples
 #' # Fifty clusters of four observations, sharing a cluster-level shift in y
 #' set.seed(42)
@@ -43,8 +72,18 @@
 #'
 #' m <- m_estimate(stacked_equations = psi, init = mean(y))
 #'
-#' # Cluster-robust standard error, larger than the naive independence version
+#' # Cluster-robust standard error, which in this example is larger than the
+#' # standard error that assumes independent observations. The CR1 small-sample
+#' # correction is applied by default.
 #' sqrt(diag(vcov(m)))
+#'
+#' # The uncorrected cluster sandwich, as Python delicatessen reports it
+#' m_none <- m_estimate(
+#'   stacked_equations = psi,
+#'   init = mean(y),
+#'   finite_correction = "none"
+#' )
+#' sqrt(diag(vcov(m_none)))
 #'
 #' @export
 aggregate_efuncs <- function(est_funcs, group) {
@@ -64,6 +103,11 @@ aggregate_efuncs <- function(est_funcs, group) {
       aggregate_efuncs(tangent, group)
     ))
   }
+
+  # A return that was aggregated already carries the count of the units behind
+  # it, and a second aggregation is still an aggregation of those units, so the
+  # count is read before the reshaping below discards it.
+  n_units <- attr(est_funcs, "deli_n_units", exact = TRUE)
 
   # A 1-D input is a single parameter observed across n units, matching the
   # Python reference, so it becomes a 1-by-n row rather than the n-by-1 column
@@ -110,5 +154,10 @@ aggregate_efuncs <- function(est_funcs, group) {
   out <- unname(t(aggregated))
   rownames(out) <- rownames(est_funcs)
   colnames(out) <- as.character(unique_groups)
+  # The number of units the clusters were formed from is what the CR1
+  # correction needs alongside the number of clusters, and nothing downstream
+  # can recover it from the aggregated matrix. The fit reads it from the return
+  # at the estimated values; see resolve_finite_correction().
+  attr(out, "deli_n_units") <- n_units %||% n_obs
   out
 }

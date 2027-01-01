@@ -23,6 +23,11 @@ those values, as character. A factor \code{group} is coerced with \code{as.vecto
 to its character labels before sorting, so its columns sort lexically by
 label rather than by factor-level order and carry those labels; a level
 with no observations contributes no column and so no label.
+
+The \code{deli_n_units} attribute records n, the number of observations before
+aggregation. If the input already has this attribute because it was itself
+aggregated, its count is kept, so a second aggregation still counts the
+original observations.
 }
 \description{
 Collapses unit-level estimating function contributions into group-level
@@ -39,6 +44,30 @@ This function should be called inside the \code{psi} function after computing
 unit-level estimating equations but before returning them to
 \code{\link[=MEstimator]{MEstimator()}}. This changes the effective sample size used by the
 empirical sandwich variance estimator.
+
+By default, a fit whose estimating functions were aggregated applies the CR1
+small-sample correction. CR1 multiplies the meat by
+\eqn{G / (G - 1) \times (n - 1) / (n - p)}, where G is the number of groups,
+n is the number of observations before aggregation, and p is the number of
+parameters. This is the variance correction used by
+\code{sandwich::vcovCL(type = "HC1")} and by Stata's \code{regress} with clustered
+standard errors. CR1 allows more parameters than groups, but it requires at
+least two groups and more observations than parameters. Confidence intervals
+and P-values use the t-distribution with \eqn{G - 1} degrees of freedom.
+
+To reproduce the uncorrected cluster sandwich and standard normal inference
+that Python delicatessen reports, pass \code{finite_correction = "none"} to
+\code{\link[=m_estimate]{m_estimate()}}, \code{\link[=MEstimator]{MEstimator()}}, \code{\link[=gmm_estimate]{gmm_estimate()}}, or \code{\link[=GMMEstimator]{GMMEstimator()}}. See
+\code{finite_correction} in \code{\link[=m_estimate]{m_estimate()}} for the other options.
+
+The fit identifies aggregated estimating functions by the \code{deli_n_units}
+attribute that this function adds to the matrix. An estimating function that
+returns the matrix unchanged preserves the attribute. Combining separately
+aggregated matrices with \code{\link[base:rbind]{base::rbind()}} drops it, and so does returning a
+list of them to \code{\link[=compute_sandwich]{compute_sandwich()}}, which binds them the same way. Either
+is read as unaggregated, and no correction is applied by default. To keep
+the attribute, stack the contributions first and call \code{aggregate_efuncs()}
+once.
 }
 \examples{
 # Fifty clusters of four observations, sharing a cluster-level shift in y
@@ -52,7 +81,17 @@ psi <- function(theta) aggregate_efuncs(ee_mean(theta, y = y), group = group)
 
 m <- m_estimate(stacked_equations = psi, init = mean(y))
 
-# Cluster-robust standard error, larger than the naive independence version
+# Cluster-robust standard error, which in this example is larger than the
+# standard error that assumes independent observations. The CR1 small-sample
+# correction is applied by default.
 sqrt(diag(vcov(m)))
+
+# The uncorrected cluster sandwich, as Python delicatessen reports it
+m_none <- m_estimate(
+  stacked_equations = psi,
+  init = mean(y),
+  finite_correction = "none"
+)
+sqrt(diag(vcov(m_none)))
 
 }

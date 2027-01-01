@@ -1339,6 +1339,7 @@ test_that("a supplied reducer is what the perturbed evaluations go through", {
   case <- reducer_case()
   calls <- 0L
   counted <- function(th) {
+    # jarl-ignore undesirable_operator: psi counts its calls
     calls <<- calls + 1L
     case$psi(th)
   }

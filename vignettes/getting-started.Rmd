@@ -230,7 +230,12 @@ and adds a `.resid` column as well.
 ## Clustered data
 
 For clustered or grouped data, use `aggregate_efuncs()` inside your `psi`
-function to get cluster-robust variance estimates:
+function to get cluster-robust variance estimates. By default, deli applies
+the CR1 small-sample correction to aggregated estimating functions. This is the
+variance correction used by `sandwich::vcovCL(type = "HC1")` and by Stata's
+`regress` with clustered standard errors. Confidence intervals and P-values use
+the t-distribution with one fewer degree of freedom than there are clusters. For
+the uncorrected cluster sandwich, pass `finite_correction = "none"`:
 
 ```{r clustered}
 set.seed(42)

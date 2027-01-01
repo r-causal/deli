@@ -29,7 +29,7 @@
 #' @returns The negated Jacobian of the summed estimating equations, with one
 #'   row per estimating equation and one column per parameter. That is p-by-p
 #'   for an M-estimation system, which has one equation per parameter, and
-#'   n_eqs-by-p for an over-identified GMM system, whose rectangular bread
+#'   `n_eqs`-by-p for an over-identified GMM system, whose rectangular bread
 #'   [build_sandwich()] pseudo-inverts. No scaling is applied here; the division
 #'   by n that puts the bread on the mean scale belongs to the callers that
 #'   assemble a sandwich, [compute_sandwich()] and [estimate()].
@@ -284,11 +284,11 @@ compute_meat <- function(evaluations) {
 #'
 #' @param bread A bread matrix with one row per estimating equation and one
 #'   column per parameter. It is p-by-p for an M-estimation system, which has
-#'   one equation per parameter, and n_eqs-by-p for an over-identified GMM
+#'   one equation per parameter, and `n_eqs`-by-p for an over-identified GMM
 #'   system, whose rectangular bread has no inverse and is pseudo-inverted
 #'   instead.
-#' @param meat An n_eqs-by-n_eqs meat matrix, square in the estimating equations
-#'   whether or not the bread is.
+#' @param meat An `n_eqs`-by-`n_eqs` meat matrix, square in the estimating
+#'   equations whether or not the bread is.
 #' @param allow_pinv Logical. If `TRUE` (default), uses the pseudo-inverse
 #'   when the bread matrix cannot be inverted. When `FALSE`, a bread that has no
 #'   inverse raises an error carrying the class `deli_bread_not_invertible`.
@@ -561,20 +561,75 @@ abort_meat_not_invertible <- function(meat, call = rlang::caller_env()) {
   )
 }
 
+#' Resolve the finite-sample correction a fit applies
+#'
+#' When `finite_correction` is `NULL`, returns CR1 if the estimating functions
+#' at the estimated values carry the `deli_n_units` attribute that
+#' [aggregate_efuncs()] adds, and no correction otherwise. An explicit
+#' `"none"` is no correction, and an explicit `"HC1"` or `"CR1"` selects that
+#' correction whether or not the attribute is present.
+#'
+#' Combining separately aggregated matrices with `rbind()` drops
+#' `deli_n_units`. Without the attribute, the default is no correction, and an
+#' explicit `"CR1"` treats each column as a cluster of one unit.
+#'
+#' @param finite_correction The requested correction: `NULL` or one of the
+#'   strings [check_finite_correction()] accepts, in any case.
+#' @param evald The estimating functions evaluated at the estimates, as the
+#'   estimating function returned them.
+#'
+#' @returns A list holding `correction`, which is `NULL`, `"HC1"`, or `"CR1"`,
+#'   and `n_units`, the number of units before aggregation, or `NULL` when the
+#'   `deli_n_units` attribute is absent.
+#'
+#' @noRd
+resolve_finite_correction <- function(finite_correction, evald) {
+  n_units <- attr(evald, "deli_n_units", exact = TRUE)
+  if (is.null(finite_correction)) {
+    correction <- if (is.null(n_units)) NULL else "CR1"
+  } else {
+    correction <- toupper(finite_correction)
+    if (identical(correction, "NONE")) {
+      correction <- NULL
+    }
+  }
+  list(correction = correction, n_units = n_units)
+}
+
 #' Apply finite-sample correction to the meat matrix
 #'
-#' Applies the HC1 correction: \eqn{meat \times n / (n - p)}.
+#' Applies the HC1 correction, \eqn{meat \times n / (n - p)}, or the CR1
+#' correction for clustered estimating functions,
+#' \eqn{meat \times G / (G - 1) \times (N - 1) / (N - p)}. Here n is the
+#' number of columns of the estimating functions, p is the number of
+#' parameters, G is the number of clusters, and N is the number of units
+#' before aggregation. CR1 is the variance correction used by
+#' `sandwich::vcovCL(type = "HC1")` and by Stata's `regress` with clustered
+#' standard errors. It requires at least two clusters and more units than
+#' parameters, and it allows more parameters than clusters.
 #'
 #' @param meat A p-by-p meat matrix.
-#' @param n Integer number of observations.
+#' @param n Integer number of columns of the estimating functions. After
+#'   aggregation, this is the number of clusters.
 #' @param p Integer number of parameters.
-#' @param adjustment Character string or `NULL`. Currently only `"HC1"` is
+#' @param adjustment Character string or `NULL`. `"HC1"` and `"CR1"` are
 #'   supported.
+#' @param n_units Integer number of units before aggregation, read by CR1
+#'   only. Defaults to `n`, which treats each column as a cluster of one unit,
+#'   so that the CR1 and HC1 corrections of the meat are equal.
+#' @param call The frame to report an undefined CR1 correction against.
 #'
 #' @returns The corrected meat matrix.
 #'
 #' @keywords internal
-finite_sample_correction <- function(meat, n, p, adjustment = NULL) {
+finite_sample_correction <- function(
+  meat,
+  n,
+  p,
+  adjustment = NULL,
+  n_units = n,
+  call = rlang::caller_env()
+) {
   if (is.null(adjustment)) {
     return(meat)
   }
@@ -588,11 +643,38 @@ finite_sample_correction <- function(meat, n, p, adjustment = NULL) {
       )
     }
     meat * n / (n - p)
+  } else if (adj_upper == "CR1") {
+    if (n < 2) {
+      cli::cli_abort(
+        c(
+          "!" = "The CR1 correction needs at least two clusters, and the
+                 estimating functions have {n}.",
+          "i" = "Set {.code finite_correction = \"none\"} for the uncorrected
+                 sandwich."
+        ),
+        class = "deli_finite_correction_undefined",
+        call = call
+      )
+    }
+    if (n_units <= p) {
+      cli::cli_abort(
+        c(
+          "!" = "The number of units ({n_units}) is not greater than the number
+                 of parameters ({p}), so the CR1 correction cannot be applied.",
+          "i" = "Set {.code finite_correction = \"none\"} for the uncorrected
+                 sandwich."
+        ),
+        class = "deli_finite_correction_undefined",
+        call = call
+      )
+    }
+    meat * (n / (n - 1)) * ((n_units - 1) / (n_units - p))
   } else {
     cli::cli_abort(
       c(
         "The finite-sample correction {.val {adjustment}} is not available.",
-        "i" = "Supported options: {.val NULL}, {.val HC1}."
+        "i" = "Supported options: {.val NULL}, {.val none}, {.val HC1},
+               {.val CR1}."
       )
     )
   }
@@ -946,8 +1028,22 @@ check_summed_agreement <- function(
 #'   conditioning test and a caller who wants one applies it to the returned
 #'   matrix.
 #' @param finite_correction Character string or `NULL`. Finite-sample correction
-#'   applied to the meat matrix. `NULL` (default) applies no correction; `"HC1"`
-#'   rescales the meat by \eqn{n / (n - p)}, where p is the number of parameters.
+#'   applied to the meat matrix, with the options of [m_estimate()]. `NULL`
+#'   (default) applies CR1 to estimating functions aggregated by
+#'   [aggregate_efuncs()] and no correction otherwise. `"none"` applies no
+#'   correction. `"HC1"` rescales the meat by \eqn{n / (n - p)}, where n is the
+#'   number of columns of the estimating functions and p the number of
+#'   parameters. `"CR1"` rescales it by
+#'   \eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
+#'   clusters, N is the number of units before aggregation, and p is the length
+#'   of `theta`.
+#'
+#'   Aggregated estimating functions are identified by the `deli_n_units`
+#'   attribute that [aggregate_efuncs()] adds to the matrix. Separately
+#'   aggregated matrices returned as a list, or combined with [base::rbind()],
+#'   lose the attribute when they are bound together, so they are read as
+#'   unaggregated and no correction is applied by default. To keep the
+#'   attribute, stack the contributions first and aggregate them in one call.
 #' @param summed_equations A function that takes a numeric vector `theta` and
 #'   returns the length-p vector of row sums of `stacked_equations` at `theta`,
 #'   or `NULL` (default) to derive those sums from the full p-by-n return.
@@ -1086,6 +1182,9 @@ compute_sandwich <- function(
       evald <- stack_equation_list(evald, theta)
     }
     check_psi_at_theta(evald, theta, call = call)
+    # Read before the reshaping below, which keeps no attributes; see
+    # resolve_finite_correction() for what the reading is.
+    resolved <- resolve_finite_correction(finite_correction, evald)
     if (is.null(dim(evald))) {
       n_obs <- length(evald)
       n_params <- 1
@@ -1145,7 +1244,22 @@ compute_sandwich <- function(
     # Step 2: Meat matrix
     meat <- compute_meat(evald)
     meat <- meat / n_obs
-    meat <- finite_sample_correction(meat, n_obs, n_params, finite_correction)
+    # CR1 counts the parameters, as the fits do, so the sandwich of an
+    # over-identified stack agrees with the variance its GMM fit reports. HC1
+    # keeps counting the equations, which is what it has always read here.
+    correction_p <- if (identical(resolved$correction, "CR1")) {
+      length(theta)
+    } else {
+      n_params
+    }
+    meat <- finite_sample_correction(
+      meat,
+      n_obs,
+      correction_p,
+      resolved$correction,
+      n_units = resolved$n_units %||% n_obs,
+      call = call
+    )
 
     # Step 3: Build sandwich
     build_sandwich(bread, meat, allow_pinv, call = call)
@@ -1158,6 +1272,16 @@ compute_sandwich <- function(
 #' entire parameter vector, adjusting for multiple comparisons. The formula is:
 #' \deqn{\hat{\theta} \pm \hat{c}_{\alpha/2} \times \widehat{SE}(\hat{\theta})}
 #' where \eqn{\hat{c}} is the adjusted critical value.
+#'
+#' The bands of a fitted estimator use its covariance matrix, including any
+#' finite-sample correction the fit applied, but the critical value always
+#' comes from a normal reference: the multivariate normal for sup-t and the
+#' standard normal for Bonferroni. For a corrected fit,
+#' [`confint()`][deli-generics] uses the t-distribution instead. Under CR1 it
+#' has \eqn{G - 1} degrees of freedom, where G is the number of clusters, so
+#' with few clusters the pointwise t critical value can exceed the simultaneous
+#' one, and the simultaneous bands can be narrower than the pointwise
+#' intervals.
 #'
 #' @param object A fitted `MEstimator` object, or a numeric vector of
 #'   parameter estimates.

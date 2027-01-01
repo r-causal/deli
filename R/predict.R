@@ -150,9 +150,11 @@
 #'   Wald intervals at `level`.
 #' @param level The confidence level for `interval`. Default `0.95`. The
 #'   critical value comes from the standard normal distribution, or from the
-#'   t-distribution with \eqn{n - p} degrees of freedom when a
-#'   `finite_correction` is set on the fit, matching
-#'   [`confint()`][deli-generics].
+#'   t-distribution when the fit applied a finite-sample correction. The
+#'   degrees of freedom are those [`confint()`][deli-generics] uses:
+#'   \eqn{n - p} under HC1 and \eqn{G - 1} under CR1. Here n is the number of
+#'   observations after any aggregation, p is the number of parameters, and G
+#'   is the number of clusters.
 #' @param times Numeric vector of times to predict a survival measure at, or
 #'   `NULL` (default) to predict the linear predictor instead. Supported for a
 #'   fit of [ee_aft()] or [ee_plogit()].

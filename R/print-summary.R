@@ -39,10 +39,16 @@ print_estimator <- function(x, label, subset = NULL) {
     ))
   } else {
     cli::cli_text("{.cls {label}}")
-    cli::cli_bullets(c(
+    # A fit that applied no correction prints as it always has, so the line is
+    # added rather than left blank.
+    counts <- c(
       " " = "Parameters: {x@n_params}",
       " " = "Observations: {x@n_obs}"
-    ))
+    )
+    if (!is.null(x@applied_correction)) {
+      counts <- c(counts, " " = "Correction: {x@applied_correction}")
+    }
+    cli::cli_bullets(counts)
     theta <- x@theta
     # Filled before the subset is taken, so a numbered label reports which
     # parameter of the whole fit is on show rather than its position among the
@@ -85,6 +91,13 @@ print_estimator <- function(x, label, subset = NULL) {
 #' as a whole rather than any one parameter. See [GMMEstimator()] for what it
 #' means and where its reference distribution holds. No other fit has one, so no
 #' other output carries the line.
+#'
+#' When a fit applied a finite-sample correction, `print()` adds a `Correction`
+#' line naming it to the counts. `summary()` adds a `Correction` line that also
+#' gives the degrees of freedom of the t-distribution used for the limits and
+#' P-values: \eqn{n - p} under HC1 and \eqn{G - 1} under CR1, the default for
+#' a clustered fit. Without a correction, neither line appears. See
+#' `finite_correction` in [m_estimate()].
 #'
 #' The `S` column reads `Inf` when a P-value underflows to exactly zero, for the
 #' reason [s_values()] gives. The `P` column reports that same underflow as
@@ -179,6 +192,14 @@ EstimatorSummary <- new_class(
     j_df = new_property(
       class = NULL | class_integer,
       default = NULL
+    ),
+    correction = new_property(
+      class = NULL | class_character,
+      default = NULL
+    ),
+    df = new_property(
+      class = NULL | class_numeric,
+      default = NULL
     )
   )
 )
@@ -239,7 +260,9 @@ summarize_estimator <- function(
     alpha = alpha,
     estimator = estimator_label,
     j_statistic = j_statistic,
-    j_df = j_df
+    j_df = j_df,
+    correction = object@applied_correction,
+    df = reference_df(object)
   )
 }
 
@@ -284,6 +307,12 @@ summarize_estimator <- function(
       eps = 2.2e-16
     )
     cli::cli_text("J-statistic:  {j_fmt} on {x@j_df} df (P = {j_p_fmt})")
+  }
+  # A corrected fit reports the correction and the t-distribution its
+  # intervals and P-values refer to; see reference_df(). Both halves are
+  # required for the reason the J-statistic gives above.
+  if (!is.null(x@correction) && !is.null(x@df)) {
+    cli::cli_text("Correction:   {x@correction} (t on {x@df} df)")
   }
   cli::cli_text("")
 

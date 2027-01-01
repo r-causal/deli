@@ -64,8 +64,22 @@ conditioning test and a caller who wants one applies it to the returned
 matrix.}
 
 \item{finite_correction}{Character string or \code{NULL}. Finite-sample correction
-applied to the meat matrix. \code{NULL} (default) applies no correction; \code{"HC1"}
-rescales the meat by \eqn{n / (n - p)}, where p is the number of parameters.}
+applied to the meat matrix, with the options of \code{\link[=m_estimate]{m_estimate()}}. \code{NULL}
+(default) applies CR1 to estimating functions aggregated by
+\code{\link[=aggregate_efuncs]{aggregate_efuncs()}} and no correction otherwise. \code{"none"} applies no
+correction. \code{"HC1"} rescales the meat by \eqn{n / (n - p)}, where n is the
+number of columns of the estimating functions and p the number of
+parameters. \code{"CR1"} rescales it by
+\eqn{G / (G - 1) \times (N - 1) / (N - p)}, where G is the number of
+clusters, N is the number of units before aggregation, and p is the length
+of \code{theta}.
+
+Aggregated estimating functions are identified by the \code{deli_n_units}
+attribute that \code{\link[=aggregate_efuncs]{aggregate_efuncs()}} adds to the matrix. Separately
+aggregated matrices returned as a list, or combined with \code{\link[base:rbind]{base::rbind()}},
+lose the attribute when they are bound together, so they are read as
+unaggregated and no correction is applied by default. To keep the
+attribute, stack the contributions first and aggregate them in one call.}
 
 \item{summed_equations}{A function that takes a numeric vector \code{theta} and
 returns the length-p vector of row sums of \code{stacked_equations} at \code{theta},
